@@ -360,36 +360,16 @@
     <script src="/js/api.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/profile-dropdown.js"></script>
+    <script src="/js/deck-utils.js"></script>
     <script src="/js/share-deck.js"></script>
     <script src="/js/study-modal.js"></script>
 
     <!-- ===== Deck overview script ===== -->
     <script>
     (function () {
-        const COVER_ALTS = [
-            'Pixel art picnic scene by a river with a white rabbit at a wooden table',
-            'Pixel art seaside view at sunset with a lighthouse and a park bench',
-            'Pixel art cozy room with cats and a vintage television playing a cake video',
-            'Pixel art storefront of a charming bakery called Evening Cakery',
-            'Pixel art snowy winter landscape with pine trees and a mushroom house',
-            'Pixel art cozy bedroom overlooking a glowing city at night'
-        ];
-        const TYPE_LABELS = {
-            'multiple-choice': 'Multiple Choice',
-            'true-false': 'True or False',
-            'matching': 'Matching Type',
-            'fill-blank-code': 'Fill in the Blanks Code',
-            'drag-drop-code': 'Drag and Drop Code'
-        };
+        const { COVER_ALTS, TYPE_LABELS, el } = window.JMDeck;
 
         const $ = id => document.getElementById(id);
-
-        function el(tag, cls, text) {
-            const node = document.createElement(tag);
-            if (cls) node.className = cls;
-            if (text !== undefined) node.textContent = text;   // text only, so nothing typed by a player can run as code
-            return node;
-        }
 
         // The deck is chosen by the id in the address, for example  Deck overview.html?id=12
         async function loadDeck() {

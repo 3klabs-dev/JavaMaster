@@ -818,10 +818,10 @@
             <div class="form-group">
                 <label class="form-label">School name</label>
                 <div class="searchable-dropdown">
-                    <input 
-                        type="text" 
-                        class="search-input" 
-                        id="schoolName" 
+                    <input
+                        type="text"
+                        class="search-input"
+                        id="schoolName"
                         placeholder="Search school..."
                         autocomplete="off">
                     <div class="dropdown-list" id="schoolDropdown"></div>
@@ -830,10 +830,10 @@
             <div class="form-group">
                 <label class="form-label">Branch</label>
                 <div class="searchable-dropdown">
-                    <input 
-                        type="text" 
-                        class="search-input" 
-                        id="branch" 
+                    <input
+                        type="text"
+                        class="search-input"
+                        id="branch"
                         placeholder="Search branch..."
                         autocomplete="off">
                     <div class="dropdown-list" id="branchDropdown"></div>
@@ -937,7 +937,7 @@
         function checkCourseFormComplete() {
             const yearLevelValue = yearLevel.value;
             const courseValue = course.value;
-            
+
             if (yearLevelValue && courseValue) {
                 finalProceedBtn.disabled = false;
                 finalProceedBtn.style.background = 'black';
@@ -959,7 +959,7 @@
         function checkSchoolFormComplete() {
             const schoolValue = schoolName.value.trim();
             const branchValue = branch.value.trim();
-            
+
             if (schoolValue && branchValue) {
                 proceedSchoolBtn.disabled = false;
                 proceedSchoolBtn.style.background = 'black';
@@ -998,12 +998,12 @@
             // Filter on input
             input.addEventListener('input', function() {
                 const searchTerm = this.value.toLowerCase();
-                const filtered = data.filter(item => 
+                const filtered = data.filter(item =>
                     item.toLowerCase().includes(searchTerm)
                 );
                 renderDropdown(filtered);
                 dropdown.classList.add('active');
-                
+
                 // Clear branch selection if school input changes
                 if (isSchool && selectedValue !== this.value) {
                     selectedValue = '';
@@ -1019,7 +1019,7 @@
                     return;
                 }
 
-                dropdown.innerHTML = items.map(item => 
+                dropdown.innerHTML = items.map(item =>
                     `<div class="dropdown-item" data-value="${item}">${item}</div>`
                 ).join('');
 
@@ -1029,12 +1029,12 @@
                         selectedValue = this.dataset.value;
                         input.value = selectedValue;
                         dropdown.classList.remove('active');
-                        
+
                         // If school selected, update branches
                         if (isSchool) {
                             updateBranches(selectedValue);
                         }
-                        
+
                         // Trigger the form validation check
                         checkSchoolFormComplete();
                     });
@@ -1052,12 +1052,12 @@
         // Update branches based on selected school
         function updateBranches(selectedSchool) {
             const branches = schoolDatabase[selectedSchool] || [];
-            
+
             if (branches.length > 0) {
                 branch.disabled = false;
                 branch.value = '';
                 branch.placeholder = 'Search branch...';
-                
+
                 // Re-initialize branch dropdown with school-specific branches
                 setupBranchDropdown(branches);
             } else {
@@ -1074,7 +1074,7 @@
 
         // Initialize school dropdown
         setupSearchableDropdown(schoolName, schoolDropdown, schools, true);
-        
+
         // Disable branch initially
         branch.disabled = true;
         branch.placeholder = 'Select school first';
@@ -1097,17 +1097,17 @@
         submitBtn.addEventListener('click', function() {
             if (!this.disabled) {
                 const name = nameInput.value.trim();
-                
+
                 // Hide name section
                 nameSection.classList.add('hide');
-                
+
                 // Show welcome section after fade out
                 setTimeout(() => {
                     nameSection.style.display = 'none';
                     welcomeSection.classList.add('show');
                     userName.textContent = name;
-                    localStorage.setItem('userName', name);
-                    
+
+
                     // Trigger animations sequentially
                     const playerNameEl = document.getElementById('userName');
                     playerNameEl.classList.add('animate');
@@ -1120,7 +1120,7 @@
         // Let's go button - navigate to purpose section
         letsGoBtn.addEventListener('click', function() {
             welcomeSection.classList.add('hide');
-            
+
             setTimeout(() => {
                 welcomeSection.style.display = 'none';
                 purposeSection.classList.add('show');
@@ -1132,13 +1132,13 @@
             card.addEventListener('click', function() {
                 // Remove selected class from all cards
                 purposeCards.forEach(c => c.classList.remove('selected'));
-                
+
                 // Add selected class to clicked card
                 this.classList.add('selected');
-                
+
                 // Store selected purpose
                 selectedPurpose = this.dataset.purpose;
-                
+
                 // Enable proceed button
                 proceedBtn.disabled = false;
                 proceedBtn.classList.add('active');
@@ -1148,9 +1148,8 @@
         // Proceed button
         proceedBtn.addEventListener('click', function() {
             if (!this.disabled) {
-                console.log('Selected purpose:', selectedPurpose);
                 purposeSection.classList.add('hide');
-                
+
                 setTimeout(() => {
                     purposeSection.style.display = 'none';
                     courseSection.classList.add('show');
@@ -1160,9 +1159,8 @@
 
         // Skip button
         skipBtn.addEventListener('click', function() {
-            console.log('Skipped course selection');
             courseSection.classList.add('hide');
-            
+
             setTimeout(() => {
                 courseSection.style.display = 'none';
                 schoolSection.classList.add('show');
@@ -1174,10 +1172,8 @@
             if (!this.disabled) {
                 const selectedYear = yearLevel.value;
                 const selectedCourse = course.value;
-                console.log('Year level:', selectedYear);
-                console.log('Course:', selectedCourse);
                 courseSection.classList.add('hide');
-                
+
                 setTimeout(() => {
                     courseSection.style.display = 'none';
                     schoolSection.classList.add('show');
@@ -1187,9 +1183,8 @@
 
         // Skip school button
         skipSchoolBtn.addEventListener('click', function() {
-            console.log('Skipped school selection');
             schoolSection.classList.add('hide');
-            
+
             setTimeout(() => {
                 schoolSection.style.display = 'none';
                 reasonSection.classList.add('show');
@@ -1201,10 +1196,8 @@
             if (!this.disabled) {
                 const school = schoolName.value;
                 const branchValue = branch.value;
-                console.log('School:', school);
-                console.log('Branch:', branchValue);
                 schoolSection.classList.add('hide');
-                
+
                 setTimeout(() => {
                     schoolSection.style.display = 'none';
                     reasonSection.classList.add('show');
@@ -1217,13 +1210,13 @@
             card.addEventListener('click', function() {
                 // Remove selected class from all cards
                 reasonCards.forEach(c => c.classList.remove('selected'));
-                
+
                 // Add selected class to clicked card
                 this.classList.add('selected');
-                
+
                 // Store selected reason
                 selectedReason = this.dataset.reason;
-                
+
                 // Enable proceed button
                 reasonProceedBtn.disabled = false;
                 reasonProceedBtn.classList.add('active');
@@ -1233,7 +1226,6 @@
         // Reason proceed button
         reasonProceedBtn.addEventListener('click', async function() {
             if (!this.disabled) {
-                console.log('Selected reason:', selectedReason);
 
                 // The onboarding answers
                 const userName = nameInput.value.trim();
@@ -1269,7 +1261,7 @@
                 setTimeout(() => {
                     reasonSection.style.display = 'none';
                     outroSection.classList.add('show');
-                    
+
                      // Wait for typing animation to complete (2 seconds), then wait 4 more seconds before redirect
                     setTimeout(() => {
                         setTimeout(() => {

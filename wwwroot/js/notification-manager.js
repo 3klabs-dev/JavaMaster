@@ -1,5 +1,5 @@
-// notificationManager.js - Central Notification System for Java Master
-// Include this file in all your HTML pages: <script src="notificationManager.js"></script>
+// notification-manager.js - central notification system for Java Master
+// Include this file in your pages: <script src="/js/notification-manager.js"></script>
 
 const NotificationManager = {
     /**
@@ -113,87 +113,3 @@ const NotificationManager = {
         }
     }
 };
-
-// ===== USAGE EXAMPLES =====
-
-/*
-
-HOW TO USE THIS IN YOUR PAGES:
-
-1. Include this file in your HTML:
-   <script src="notificationManager.js"></script>
-
-2. Then use NotificationManager methods anywhere in your page:
-
-// SHOP PAGE - When user purchases something:
-NotificationManager.add(
-    "You purchased 5 hints! Use them wisely.",
-    "💡",
-    "shop"
-);
-
-NotificationManager.add(
-    "You purchased 3 hearts! Keep learning!",
-    "❤️",
-    "shop"
-);
-
-// PROGRESS PAGE - When user completes a streak:
-NotificationManager.add(
-    "Day 3 streak! You're brewing up some serious Java skills.",
-    "☕",
-    "streak"
-);
-
-NotificationManager.add(
-    "You earned 50 coins from today's streak. Spend them wisely!",
-    "💰",
-    "coins"
-);
-
-// DAILY CHALLENGES PAGE - When challenge completed:
-NotificationManager.add(
-    "You completed today's challenge! +10 XP added to your level.",
-    "🎉",
-    "challenge"
-);
-
-// LEARN PAGE - When hearts are low:
-if (hearts <= 1) {
-    NotificationManager.add(
-        "Need to refill more hearts? Buy more in the shop.",
-        "❤️",
-        "hearts"
-    );
-}
-
-// LEARN PAGE - When hint is used:
-NotificationManager.add(
-    "Hint used! Don't forget to buy more in the shop.",
-    "💡",
-    "hint"
-);
-
-// MY LEVEL PAGE - When user levels up:
-NotificationManager.add(
-    "Congratulations! You reached level 5! 🎊",
-    "⭐",
-    "levelup"
-);
-
-// Any achievement:
-NotificationManager.add(
-    "Achievement unlocked: Java Champion! 🏆",
-    "🏆",
-    "achievement"
-);
-
-// Check unread count:
-const unreadCount = NotificationManager.getUnreadCount();
-console.log(`You have ${unreadCount} unread notifications`);
-
-// Get all notifications:
-const allNotifs = NotificationManager.getAll();
-console.log(allNotifs);
-
-*/

@@ -81,10 +81,6 @@ Content-Type: application/json
 
 {}
 
-### Topics
-GET {{JavaMaster.Api_HostAddress}}/api/topics
-Accept: application/json
-
 ### Spend items from the inventory. code is HINT or HEAL_POTION.
 POST {{JavaMaster.Api_HostAddress}}/api/me/items/use
 Content-Type: application/json

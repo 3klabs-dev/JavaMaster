@@ -33,12 +33,6 @@
             <p>Click “+ Add card”, then choose a question type.</p>
         </div>
 
-        <!-- Placeholder: the card form for the chosen type is built in the next step -->
-        <div class="card-area" id="cardArea" hidden>
-            <h2 id="cardAreaTitle"></h2>
-            <p>The question form for this type goes here.</p>
-        </div>
-
         <div class="mc-form" id="mcForm" hidden>
             <div class="q-box">
                 <label for="qText">Question</label>
@@ -248,8 +242,6 @@ function renderType() {
     const isCode = current === 'fill-blank-code' || current === 'drag-drop-code';
     $('fbForm').hidden = !isCode;
     if (isCode) { applyFbMode(); drawGuides(); }
-    $('cardArea').hidden = !t || ['multiple-choice', 'true-false', 'matching', 'fill-blank-code', 'drag-drop-code'].includes(current);
-    if (t) $('cardAreaTitle').textContent = t.chip + ' card';
 }
 
 /* ---------- Pop-up ---------- */
@@ -1380,7 +1372,6 @@ window.addEventListener('beforeunload', e => {
 });
 
 /* ---------- Step 6 and 8: Create a deck screen, publishing and "Deck created!" ---------- */
-const PUBLISH_MIN_CARDS = 1;     // cards needed before Publish turns on
 const MAX_DECK_NAME = 30;
 const PUB_COVERS = [
     'Pixel art picnic scene by a river with a white rabbit at a wooden table',
@@ -1397,11 +1388,11 @@ let galPending = null;    // cover picked in the gallery, not saved yet
 let pubShare = 'public';  // 'public' or 'private'
 
 function syncPublish() {
-    const ok = cards.length >= PUBLISH_MIN_CARDS;
+    const ok = cards.length >= MIN_CARDS;
     const verb = published ? 'Save' : 'Publish';
     $('publishBtn').textContent = verb;
     $('publishBtn').disabled = !ok;
-    $('publishBtn').title = ok ? (published ? 'Save your changes' : 'Publish this deck') : 'Add at least ' + PUBLISH_MIN_CARDS + ' card' + (PUBLISH_MIN_CARDS > 1 ? 's' : '') + ' to ' + verb.toLowerCase();
+    $('publishBtn').title = ok ? (published ? 'Save your changes' : 'Publish this deck') : 'Add at least ' + MIN_CARDS + ' card' + (MIN_CARDS > 1 ? 's' : '') + ' to ' + verb.toLowerCase();
 }
 
 // Items and types are read from the cards, so they cannot be edited here

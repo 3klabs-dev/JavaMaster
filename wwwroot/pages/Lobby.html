@@ -89,7 +89,7 @@
 
                     <!-- Shown once the user has decks. New Deck opens the loading screen, then Building deck. Sort does nothing yet. -->
                     <div class="decks-tools" id="decksTools" hidden>
-                        <a href="/pages/Loading-screen.html" class="deck-tool" id="newDeckBtn"><span class="deck-tool-plus" aria-hidden="true">+</span>New Deck</a>
+                        <a href="/pages/Building-deck.html" class="deck-tool" id="newDeckBtn"><span class="deck-tool-plus" aria-hidden="true">+</span>New Deck</a>
                         <div class="sort-wrap">
                             <button type="button" class="deck-tool deck-sort" id="sortBtn" aria-haspopup="menu" aria-expanded="false">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 12h8M4 18h4M18 7v11m0 0l-3-3m3 3l3-3"/></svg>
@@ -113,7 +113,7 @@
                     <img src="/icons/letter.png" alt="No Decks Yet" class="decks-empty-img">
                     <h3 class="decks-empty-title">No Decks Yet</h3>
                     <p class="decks-empty-text">You haven’t created any decks yet, start your first one now.</p>
-                    <a href="/pages/Loading-screen.html" class="create-deck-btn" id="createDeckBtn">+ Create your first deck</a>
+                    <a href="/pages/Building-deck.html" class="create-deck-btn" id="createDeckBtn">+ Create your first deck</a>
                 </div>
             </section>
 
@@ -122,30 +122,17 @@
 <script src="/js/api.js"></script>
 <script src="/js/profile-dropdown.js"></script>
 <script src="/js/study-modal.js"></script>
+<script src="/js/deck-utils.js"></script>
 <script src="/js/share-deck.js"></script>
 <script>
 (function () {
     // Decks are stored in the database; the lobby lists the player's own decks.
-    const MAX_TYPE_CHIPS = 2;   // more types than this show as "+3"
-    const TYPE_LABELS = {
-        'multiple-choice': 'Multiple Choice',
-        'true-false': 'True or False',
-        'matching': 'Matching Type',
-        'fill-blank-code': 'Fill in the Blanks Code',
-        'drag-drop-code': 'Drag and Drop Code'
-    };
+    const { MAX_TYPE_CHIPS, TYPE_LABELS, el } = window.JMDeck;
 
     const $ = id => document.getElementById(id);
     let decks = [];
     let sortKey = 'newest';   // every visit starts with the newest or most recently edited deck first
     let openMenu = null;      // { btn, panel } of the menu that is open right now
-
-    function el(tag, cls, text) {
-        const node = document.createElement(tag);
-        if (cls) node.className = cls;
-        if (text !== undefined) node.textContent = text;   // text only, so a deck name can never run as code
-        return node;
-    }
 
     async function loadDecks() {
         try {
