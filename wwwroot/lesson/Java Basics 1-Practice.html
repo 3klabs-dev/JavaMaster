@@ -733,6 +733,10 @@ let codeBody = STARTER_BODY;
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), codeEl = $('code');
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// Course authors may use <b>, <em> and <code> in a prompt. Everything else is escaped.
+const formatPrompt = (t) => esc(t || '')
+  .replace(/&lt;(\/?)(b|em|code)&gt;/g, '<$1$2>')
+  .replace(/\n\n/g, '</p><p>');
 const pref = (k) => { try { return localStorage.getItem(k) !== 'false'; } catch (e) { return true; } };
 function sfx(id) { if (!pref('soundEffectsEnabled')) return; const a = $(id); a.currentTime = 0; a.play().catch(() => {}); }
 
@@ -792,7 +796,7 @@ function render() {
   const p = payloadOf(q);
   const r = s.result;
   $('progress').innerHTML = questions.map((_, k) => `<i class="${k <= s.i ? 'on' : ''}"></i>`).join('');
-  $('task').innerHTML = q.prompt;   // the prompt is written by the course author and may contain <b> tags
+  $('task').innerHTML = formatPrompt(q.prompt);
 
   const lines = codeEl.value.split('\n');
   $('hl').innerHTML = lines.map((l) => hlLine(l)).join('\n') + '\n ';

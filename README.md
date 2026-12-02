@@ -179,7 +179,7 @@ access rules.
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 48, Skipped: 0, Total: 48
+Passed! - Failed: 0, Passed: 49, Skipped: 0, Total: 49
 ```
 
 ### Automatic checks on GitHub

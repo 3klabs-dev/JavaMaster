@@ -4,6 +4,7 @@ using JavaMaster.Api.Entities;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -31,7 +32,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
             services.RemoveAll<AppDbContext>();
             services.AddDbContext<AppDbContext>(options =>
-                options.UseInMemoryDatabase(_databaseName));
+                options.UseInMemoryDatabase(_databaseName)
+                    .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
         });
     }
 
@@ -57,6 +59,24 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             FullName = "Deck Owner"
         };
         db.Users.AddRange(me, owner);
+        await db.SaveChangesAsync();
+
+        var hint = new ShopItem
+        {
+            Code = "HINT",
+            Name = "Hints",
+            Description = "Test hint",
+            Price5Pack = 30,
+            Price10Pack = 55
+        };
+        db.ShopItems.Add(hint);
+        await db.SaveChangesAsync();
+        db.UserInventory.Add(new UserInventory
+        {
+            UserId = me.Id,
+            ShopItemId = hint.Id,
+            Quantity = 10
+        });
         await db.SaveChangesAsync();
 
         var cards = JsonSerializer.Serialize(new[]

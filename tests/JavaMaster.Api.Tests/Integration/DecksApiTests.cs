@@ -84,6 +84,7 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
         var index = body.GetProperty("index").GetInt32();
 
         Assert.NotEqual(1, index);   // 1 is the correct option
+        Assert.True(body.GetProperty("quantity").GetInt32() < 10);   // one hint was spent
     }
 
     private async Task<(Guid SessionId, JsonElement Body)> StartStudyAsync()

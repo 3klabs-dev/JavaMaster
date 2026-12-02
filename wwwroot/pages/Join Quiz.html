@@ -466,6 +466,7 @@
     </aside>
   </main>
 
+  <script src="/js/api.js"></script>
   <script>
     // ---------- Elements and helpers ----------
     const boxes = [...document.querySelectorAll('.code-box')];
@@ -581,13 +582,18 @@
       list.append(li);
     });
 
-    // ---------- Username and avatar (same keys as the other pages) ----------
-    try {
-      document.getElementById('userName').textContent =
-        '@' + (localStorage.getItem('loggedInUsername') || 'User01');
-      document.getElementById('userAvatar').src =
-        localStorage.getItem('profileAvatar') || '/avatars/Avatar 1.png';
-    } catch (e) {}
+    // ---------- Username and avatar (from the account) ----------
+    (async function loadPlayer() {
+      try {
+        const me = await JM.me();
+        document.getElementById('userName').textContent =
+          '@' + (me.fullName || 'User01');
+        document.getElementById('userAvatar').src =
+          me.avatar || '/avatars/Avatar 1.png';
+      } catch (e) {
+        console.error('Could not load the player', e);
+      }
+    })();
 
     boxes[0].focus();
   </script>

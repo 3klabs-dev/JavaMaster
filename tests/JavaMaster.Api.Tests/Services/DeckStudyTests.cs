@@ -66,6 +66,18 @@ public class DeckStudyTests
     }
 
     [Fact]
+    public void Fill_KeepsSpacesInsideTheAnswer()
+    {
+        var card = Card("""
+            {"type":"fill-blank-code","question":"Type the declaration",
+             "parts":[{"text":"{{0}}"}],"answers":["int x"]}
+            """);
+
+        Assert.False(DeckStudy.IsCorrect(card, J("""{"blanks":["intx"]}""")));
+        Assert.True(DeckStudy.IsCorrect(card, J("""{"blanks":["  int   x  "]}""")));
+    }
+
+    [Fact]
     public void DragDrop_RequiresTheExactChipInEachBlank()
     {
         var card = Card("""

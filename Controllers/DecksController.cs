@@ -260,7 +260,27 @@ public class DecksController : ControllerBase
         var card = deck == null ? null : DeckStudy.CardAt(deck.Cards, req.CardIndex);
         if (card == null) return BadRequest(new { error = "Unknown card." });
 
-        return Ok(new { index = DeckStudy.Hint(card.Value, req.Exclude ?? Array.Empty<int>()) });
+        var index = DeckStudy.Hint(card.Value, req.Exclude ?? Array.Empty<int>());
+        if (index == null) return Ok(new { index = (int?)null, quantity = (int?)null });
+
+        // The server spends the hint, so calling this endpoint directly cannot
+        // bypass the inventory the way a browser-only check could.
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        var lockedUser = await UserRowLock.AcquireAsync(_db, _me);
+        var hintItem = await _db.ShopItems.FirstOrDefaultAsync(s => s.Code == "HINT" && s.IsActive);
+        if (hintItem == null)
+            return BadRequest(new { error = "Hints are not available right now." });
+
+        var inventory = await _db.UserInventory.FindAsync(lockedUser.Id, hintItem.Id);
+        var owned = inventory?.Quantity ?? 0;
+        if (owned < 1)
+            return BadRequest(new { error = "You have no hints left.", owned });
+
+        inventory!.Quantity = owned - 1;
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        return Ok(new { index, quantity = inventory.Quantity });
     }
 
     // Finishing a deck pays XP and coins once. The score comes from the

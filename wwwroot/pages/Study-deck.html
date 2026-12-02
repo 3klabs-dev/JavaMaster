@@ -1703,32 +1703,25 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
       if (!SESSION_ID) return;
 
       hintBtn.disabled = true;   // stop a double-click from spending two items
-      let index = null;
+      let result;
       try {
         const exclude = st.removed.slice();
         if (st.selected !== null) exclude.push(st.selected);
-        ({ index } = await JM.hintDeck(DECK_ID, {
+        result = await JM.hintDeck(DECK_ID, {
           sessionId: SESSION_ID, cardIndex: item.index, exclude
-        }));
+        });
       } catch (e) {
         console.error("Could not load a hint", e);
-        render();
-        return;
-      }
-      if (index === null || index === undefined) { render(); return; }
-
-      try {
-        const result = await JM.useItem("HINT", 1);
-        hints = Number(result.quantity) || 0;
-      } catch (e) {
-        console.error("Could not use a hint", e);
         if (e.data && typeof e.data.owned === "number") hints = e.data.owned;
         render();
         return;
       }
 
-      st.removed.push(index);
-      if (st.selected === index) st.selected = null;
+      if (typeof result.quantity === "number") hints = result.quantity;
+      if (result.index === null || result.index === undefined) { render(); return; }
+
+      st.removed.push(result.index);
+      if (st.selected === result.index) st.selected = null;
       st.hintsUsed++;
       sfx("hintSound");
       render();

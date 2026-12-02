@@ -649,7 +649,7 @@
         }
 
         function playTestSound() {
-            const testSound = new Audio('sounds/correct_sound-efx.wav');
+            const testSound = new Audio('/sounds/correct_sound-efx.wav');
             testSound.volume = 0.5;
             testSound.play().catch(e => {
                 console.log('Could not play test sound:', e);
@@ -662,7 +662,6 @@
         window.addEventListener('DOMContentLoaded', function() {
             loadUsername();
             initializeAudioSettings();
-            loadCoinsDisplay();
             NotificationManager.updateBadge();
         });
 
@@ -674,9 +673,6 @@
                 }
             });
 
-
-            // Load coins when page loads
-        window.addEventListener('DOMContentLoaded', loadCoinsDisplay);
 
     </script>
 </body>

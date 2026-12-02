@@ -544,21 +544,11 @@
             });
 
 
-            // Load coins when page loads
-        window.addEventListener('DOMContentLoaded', loadCoinsDisplay);
-
         // Initialize notification badge
         window.addEventListener('DOMContentLoaded', function() {
             NotificationManager.updateBadge();
         });
 
-        // Close modal when clicking outside (add this if not already there)
-        document.getElementById('clearAllModal').addEventListener('click', function(e) {
-            if (e.target === this) {
-                cancelClearAll();
-            }
-        });
-    </script>
     </script>
 </body>
 </html>

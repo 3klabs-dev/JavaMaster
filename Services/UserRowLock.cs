@@ -27,8 +27,14 @@ public static class UserRowLock
         // UPDLOCK = "I am going to update this row, so block other writers."
         // ROWLOCK = lock this player's row, not the whole table.
         // SQL Server releases the lock when the transaction ends.
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT 1 FROM [Users] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {user.Id}");
+        //
+        // The in-memory database used by the tests has no SQL Server lock
+        // syntax, so it simply skips this line.
+        if (db.Database.ProviderName?.Contains("SqlServer") == true)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM [Users] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {user.Id}");
+        }
 
         // The row was loaded before the lock was taken, so read it again now
         // that nobody else can change it.

@@ -224,7 +224,8 @@ public static class DeckStudy
             .Split('\n');
     }
 
-    private static string Norm(string value) => Regex.Replace(value, @"\s+", "");
+    private static string Norm(string value) =>
+        Regex.Replace(value.Trim(), @"\s+", " ");
 
     private static JsonElement ParseCards(string cardsJson)
     {
