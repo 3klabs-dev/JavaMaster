@@ -341,10 +341,21 @@ public class DecksController : ControllerBase
         progress.LastPlayedAt = DateTime.UtcNow;
         session.CompletedAt = DateTime.UtcNow;
 
+        var rankAfter = RankCalculator.For(user.TotalXp, ranks);
+        if (firstTime)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You finished {deck.Name}. +{xp} XP, +{coins} coins.",
+                "🎉", "deck");
+        if (rankAfter.Name != rankBefore.Name)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You reached the {rankAfter.Name} rank!",
+                "⭐", "rank");
+
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
 
-        var rankAfter = RankCalculator.For(user.TotalXp, ranks);
         return Ok(new
         {
             xpBefore,

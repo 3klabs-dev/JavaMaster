@@ -33,6 +33,33 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task ShopPurchase_CreatesAndClearsANotification()
+    {
+        using var factory = new ApiFactory();
+        await factory.SeedAsync();
+        using var client = factory.CreateClient();
+
+        var buy = await client.PostAsJsonAsync("/api/shop/buy", new { code = "HINT", packSize = 5 });
+        buy.EnsureSuccessStatusCode();
+
+        var list = await client.GetFromJsonAsync<JsonElement>("/api/notifications");
+        Assert.Equal(1, list.GetProperty("unread").GetInt32());
+
+        var notifications = list.GetProperty("notifications");
+        Assert.Equal(1, notifications.GetArrayLength());
+        Assert.Contains("bought", notifications[0].GetProperty("message").GetString());
+
+        var read = await client.PostAsync("/api/notifications/read", null);
+        read.EnsureSuccessStatusCode();
+
+        var afterRead = await client.GetFromJsonAsync<JsonElement>("/api/notifications");
+        Assert.Equal(0, afterRead.GetProperty("unread").GetInt32());
+
+        var clear = await client.DeleteAsync("/api/notifications");
+        Assert.Equal(HttpStatusCode.NoContent, clear.StatusCode);
+    }
+
+    [Fact]
     public async Task PrivateDeck_IsHiddenFromAnotherPlayer()
     {
         var get = await _client.GetAsync($"/api/decks/{_factory.PrivateDeckId}");

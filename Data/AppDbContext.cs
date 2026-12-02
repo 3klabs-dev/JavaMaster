@@ -25,6 +25,7 @@ public class AppDbContext : DbContext
     public DbSet<Deck> Decks => Set<Deck>();
     public DbSet<UserDeckProgress> UserDeckProgress => Set<UserDeckProgress>();
     public DbSet<DeckStudySession> DeckStudySessions => Set<DeckStudySession>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -135,6 +136,15 @@ public class AppDbContext : DbContext
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
             e.HasOne(x => x.Deck).WithMany().HasForeignKey(x => x.DeckId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.UserId, x.DeckId, x.CompletedAt });
+        });
+
+        b.Entity<Notification>(e =>
+        {
+            e.Property(x => x.Message).HasMaxLength(500);
+            e.Property(x => x.Icon).HasMaxLength(20);
+            e.Property(x => x.Type).HasMaxLength(30);
+            // The bell reads unread notifications for one player, newest first.
+            e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
         });
     }
 }

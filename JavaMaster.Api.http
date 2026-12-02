@@ -90,6 +90,19 @@ Content-Type: application/json
   "quantity": 1
 }
 
+### The player's notifications and unread count
+GET {{JavaMaster.Api_HostAddress}}/api/notifications
+Accept: application/json
+
+### Mark every notification as read
+POST {{JavaMaster.Api_HostAddress}}/api/notifications/read
+Content-Type: application/json
+
+{}
+
+### Clear every notification
+DELETE {{JavaMaster.Api_HostAddress}}/api/notifications
+
 ### The player's own decks
 GET {{JavaMaster.Api_HostAddress}}/api/decks
 Accept: application/json

@@ -278,10 +278,27 @@ public class LearnController : ControllerBase
         progress.Status = ProgressStatus.Completed;
         progress.TimesCompleted++;
         progress.LastPlayedAt = DateTime.UtcNow;
+
+        var rankAfter = RankCalculator.For(user.TotalXp, ranks);
+        if (firstTime)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You finished {node.Title}. +{xp} XP, +{coins} coins.",
+                "🎉", "lesson");
+        if (streakBonus > 0)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You reached a {user.CurrentStreak}-day streak. +{streakBonus} coins.",
+                "🔥", "streak");
+        if (rankAfter.Name != rankBefore.Name)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You reached the {rankAfter.Name} rank!",
+                "⭐", "rank");
+
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
 
-        var rankAfter = RankCalculator.For(user.TotalXp, ranks);
         return Ok(new
         {
             xpBefore, xpAfter = user.TotalXp, xpEarned = xp,

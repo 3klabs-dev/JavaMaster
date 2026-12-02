@@ -74,6 +74,10 @@ public class ShopController : ControllerBase
             UserId = user.Id, ShopItemId = item.Id,
             PackSize = req.PackSize, Quantity = req.PackSize, TotalPrice = price
         });
+        NotificationService.Add(
+            _db, user.Id,
+            $"You bought {req.PackSize} {item.Name} for {price} coins.",
+            "🛒", "shop");
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
 

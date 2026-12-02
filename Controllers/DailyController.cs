@@ -98,6 +98,22 @@ public class DailyController : ControllerBase
             UserId = user.Id, Date = today, QuestionId = q.Id
         });
 
+        var rankAfter = RankCalculator.For(user.TotalXp, ranks);
+        NotificationService.Add(
+            _db, user.Id,
+            $"Daily challenge complete. +{GameRules.DailyXp} XP, +{GameRules.DailyCoins} coins.",
+            "🎯", "daily");
+        if (streakBonus > 0)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You reached a {user.CurrentStreak}-day streak. +{streakBonus} coins.",
+                "🔥", "streak");
+        if (rankAfter.Name != rankBefore.Name)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You reached the {rankAfter.Name} rank!",
+                "⭐", "rank");
+
         try
         {
             await _db.SaveChangesAsync();
@@ -109,7 +125,6 @@ public class DailyController : ControllerBase
             return Conflict(new { error = "Challenge already completed today." });
         }
 
-        var rankAfter = RankCalculator.For(user.TotalXp, ranks);
         var key = JsonSerializer.Deserialize<JsonElement>(q.AnswerKey);
         var praise = key.TryGetProperty("correctMessage", out var m) ? m.GetString() : "Great job!";
 

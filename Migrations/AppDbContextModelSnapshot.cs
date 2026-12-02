@@ -205,6 +205,45 @@ namespace JavaMaster.Api.Migrations
                     b.ToTable("NodeQuestions");
                 });
 
+            modelBuilder.Entity("JavaMaster.Api.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "IsRead", "CreatedAt");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("JavaMaster.Api.Entities.Purchase", b =>
                 {
                     b.Property<int>("Id")
@@ -695,6 +734,17 @@ namespace JavaMaster.Api.Migrations
                     b.Navigation("LearnNode");
 
                     b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("JavaMaster.Api.Entities.Notification", b =>
+                {
+                    b.HasOne("JavaMaster.Api.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("JavaMaster.Api.Entities.Question", b =>

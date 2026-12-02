@@ -34,6 +34,10 @@ public class StreakController : ControllerBase
 
         inv.Quantity--;
         user.LastActivityDate = today.AddDays(-1);   // the missed day is now covered
+        NotificationService.Add(
+            _db, user.Id,
+            $"Your {user.CurrentStreak}-day streak is safe again. Play today to keep it going.",
+            "☕", "repair");
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
 

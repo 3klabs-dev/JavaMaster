@@ -179,7 +179,7 @@ access rules.
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 49, Skipped: 0, Total: 49
+Passed! - Failed: 0, Passed: 50, Skipped: 0, Total: 50
 ```
 
 ### Automatic checks on GitHub
@@ -252,6 +252,7 @@ copy in the browser.
 | Progress | XP, coins, streak, rank | `GET /api/me` |
 | Profile | name, school, grade, avatar, XP, streak, rank, badges, joined date, best streak | `GET /api/me` |
 | Home, Shop | coins, inventory | `GET /api/me`, `GET /api/shop` |
+| Notifications | messages and unread badge | `GET /api/notifications` |
 | Deck Study | deck, cards, and item counts | `GET /api/decks/{id}/study`, `GET /api/me` |
 | Onboarding | writes the name, school, and grade | `PATCH /api/me/profile` |
 
@@ -259,11 +260,8 @@ Finishing a lesson posts to `POST /api/learn/nodes/{id}/complete`. The server
 pays the XP and coins, unlocks the next lesson, and records the streak. None of
 that is written to `localStorage`.
 
-The browser still keeps a few things of its own because the server has no
-endpoint for them yet:
-
-- the "repair notified today" flag,
-- the sound settings (background music and sound effects).
+The browser only keeps the sound settings now (background music and sound
+effects). Notifications and the repair reminder live on the account.
 
 ---
 
@@ -465,6 +463,9 @@ Whitespace around a typed answer is ignored, so `"  double  "` is the same as
 | GET | `/api/me` | the player: coins, XP, rank, streak, inventory, profile |
 | PATCH | `/api/me/profile` | save the name, school, grade, or avatar |
 | POST | `/api/me/items/use` | spend a hint or heal potion |
+| GET | `/api/notifications` | the player's notifications and unread count |
+| POST | `/api/notifications/read` | mark all notifications as read |
+| DELETE | `/api/notifications` | clear the player's notifications |
 | GET | `/api/decks` | the player's own decks |
 | GET | `/api/decks/{id}` | one deck; only the owner gets its cards |
 | POST | `/api/decks` | create a deck |
@@ -503,6 +504,7 @@ Controllers/          the API endpoints
   DecksController.cs      deck sharing and study sessions
   LearnController.cs      the learn path, questions, and rewards
   MeController.cs         the signed-in player and item use
+  NotificationsController.cs  the player's notifications
   ShopController.cs       buying items
   StreakController.cs     repairing a broken streak
 
@@ -593,5 +595,4 @@ dotnet run --project JavaMaster.Api.csproj --launch-profile http -- --urls http:
   will not show it until the page is made data-driven.
 - **Join Quiz / multiplayer is still a prototype.** It accepts a code but does
   not connect to a live game yet.
-- **Some settings are still browser-only** — sound preferences and the
-  "repair notified today" flag.
+- **Some settings are still browser-only** — sound preferences.

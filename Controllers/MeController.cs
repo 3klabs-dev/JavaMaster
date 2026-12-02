@@ -56,6 +56,23 @@ public class MeController : ControllerBase
         if (last != null && user.CurrentStreak > 0 && last < today.AddDays(-1))
             missedDays = today.DayNumber - last.Value.DayNumber - 1;
 
+        var canRepairStreak = missedDays == 1 && repairs > 0;
+        if (canRepairStreak)
+        {
+            // Put one repair reminder in the bell per app-timezone day.
+            var todayStartUtc = StreakService.NextMidnightUtc(today.AddDays(-1));
+            var alreadyNotified = await _db.Notifications.AnyAsync(n =>
+                n.UserId == user.Id && n.Type == "repair" && n.CreatedAt >= todayStartUtc);
+            if (!alreadyNotified)
+            {
+                NotificationService.Add(
+                    _db, user.Id,
+                    $"Your {user.CurrentStreak}-day streak was broken. Repair it before you play today.",
+                    "☕", "repair");
+                await _db.SaveChangesAsync();
+            }
+        }
+
         return Ok(new
         {
             fullName = user.FullName,
@@ -80,7 +97,7 @@ public class MeController : ControllerBase
             secondsUntilReset,
             missedDays,                                            // 0 = fine, 1 = repairable, 2+ = too late
             lostStreak = missedDays > 0 ? user.CurrentStreak : 0,  // the "14" in "Repair 14-day streak"
-            canRepairStreak = missedDays == 1 && repairs > 0,      // missed exactly one day AND owns 1+
+            canRepairStreak,
             inventory = inventory.ToDictionary(x => x.Code, x => x.Quantity),
             badges
         });

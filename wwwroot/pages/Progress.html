@@ -383,19 +383,6 @@
             });
         }
 
-        // Bell notification (once a day) when a repair is possible
-        function notifyRepairAvailable() {
-            const today = new Date().toDateString();
-            if (getRepairState() === 'ready' && localStorage.getItem('repairNotified') !== today) {
-                localStorage.setItem('repairNotified', today);
-                NotificationManager.add(
-                    `Your ${repairInfo.lostStreak}-day streak was broken. Repair it before you play today.`,
-                    "☕",
-                    "streak"
-                );
-            }
-        }
-
         document.getElementById('repairPill').addEventListener('click', function() {
             const state = getRepairState();
             if (state === 'ready' || state === 'shop') {
@@ -445,7 +432,6 @@
             }
             updateUI();
             updateRepairPill();
-            notifyRepairAvailable();
         }
 
         // Coming back from a lesson should show the numbers the server has now.
