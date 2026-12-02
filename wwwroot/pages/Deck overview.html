@@ -116,6 +116,21 @@
             margin: 42px 0 0 34px;
         }
 
+        .ov-note {
+            max-width: 620px;
+            margin: 42px 0 0 34px;
+            padding: 22px 26px;
+            border: 1px solid #7a5530;
+            border-radius: 22px;
+            background: #2b2320;
+            color: #d9cdc2;
+            font-size: 18px;
+            line-height: 1.5;
+        }
+
+        .ov-actions [hidden],
+        .ov-cards[hidden] { display: none; }
+
         .q-card {
             overflow: hidden;
             border: 1px solid #4a3c34;
@@ -349,16 +364,16 @@
                         <div class="ov-tags" id="ovTags"></div>
                     </div>
 
-                    <!-- Share, Edit and Study deck do nothing yet -->
+                    <!-- Share and Edit are only for the owner; anyone can study a public deck. -->
                     <div class="ov-actions">
                         <button type="button" class="ov-btn ov-icon-btn" id="ovShare" aria-label="Share deck">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"/></svg>
                         </button>
-                        <button type="button" class="ov-btn">
+                        <button type="button" class="ov-btn" id="ovEdit">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3"/></svg>
                             Edit
                         </button>
-                        <button type="button" class="ov-btn">
+                        <button type="button" class="ov-btn" id="ovStudy">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/></svg>
                             Study deck
                         </button>
@@ -366,6 +381,10 @@
                 </div>
 
                 <div class="ov-cards" id="ovCards"></div>
+                <p class="ov-note" id="ovNote" hidden>
+                    This is a shared deck. Choose <b>Study deck</b> to play it.
+                    The answers stay on the server until you answer each card.
+                </p>
             </section>
 
             <section class="ov-empty" id="ovEmpty" hidden>
@@ -417,7 +436,9 @@
                 const id = new URLSearchParams(location.search).get('id');
                 if (!id) return null;
                 const deck = await api('/decks/' + encodeURIComponent(id));
-                return deck && Array.isArray(deck.cards) && deck.cards.length ? deck : null;
+                return deck && (deck.isOwner
+                    ? (Array.isArray(deck.cards) && deck.cards.length > 0)
+                    : true) ? deck : null;
             } catch (e) {
                 return null;
             }
@@ -477,7 +498,17 @@
             $('ovDeck').hidden = !deck;
             $('ovEmpty').hidden = !!deck;
             if (!deck) return;     
+            $('ovShare').hidden = !deck.isOwner;
+            $('ovEdit').hidden = !deck.isOwner;
+            $('ovCards').hidden = !deck.isOwner;
+            $('ovNote').hidden = !!deck.isOwner;
             $('ovShare').addEventListener('click', () => JMShare.open(deck.id, $('ovShare')));
+            $('ovEdit').addEventListener('click', () => {
+                location.href = '/pages/Building-deck.html?id=' + encodeURIComponent(deck.id);
+            });
+            $('ovStudy').addEventListener('click', () => {
+                location.href = '/pages/Study-deck.html?id=' + encodeURIComponent(deck.id);
+            });
 
             document.title = 'Java Master - ' + deck.name;
             $('ovName').textContent = deck.name;
@@ -485,11 +516,11 @@
             $('ovCover').alt = COVER_ALTS[deck.cover - 1] || 'Deck cover';
 
             const tags = $('ovTags');
-            tags.appendChild(el('span', 'ov-chip', deck.cards.length + (deck.cards.length === 1 ? ' Card' : ' Cards')));
+            tags.appendChild(el('span', 'ov-chip', deck.items + (deck.items === 1 ? ' Card' : ' Cards')));
             (deck.types || []).forEach(t => tags.appendChild(el('span', 'ov-chip', TYPE_LABELS[t] || t)));
 
             const list = $('ovCards');
-            deck.cards.forEach(c => list.appendChild(renderCard(c)));
+            if (deck.isOwner) deck.cards.forEach(c => list.appendChild(renderCard(c)));
         }
 
         render();
