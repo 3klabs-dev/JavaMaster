@@ -112,6 +112,14 @@
             opacity: 0.7;
         }
 
+        .login-field input[type="password"] {
+            letter-spacing: 3px;
+        }
+
+        .login-field input[type="password"]::placeholder {
+            letter-spacing: 2px;
+        }
+
         .change-btn {
             background: #8b7a94;
             color: white;
@@ -215,6 +223,30 @@
 
         .contact-link:hover {
             color: #4a4742;
+        }
+
+        .delete-account-container {
+            text-align: center;
+            margin-top: 30px;
+            margin-bottom: 120px;
+            width: 100%;
+        }
+
+        .delete-account-btn {
+            background: none;
+            border: none;
+            color: #9c83ff;
+            font-family: 'Bricolage Grotesque', sans-serif;
+            font-size: 18px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-decoration: none;
+        }
+
+        .delete-account-btn:hover {
+            text-decoration: underline;
+            color: #9c83ff;
         }
 
         /* Modal Styles */
@@ -467,12 +499,18 @@
         <!-- Login Methods Section -->
         <div class="settings-section login-section">
             <h2 class="section-title">Account</h2>
-            <p class="section-subtitle">display name</p>
+            <p class="section-subtitle">display name &amp; password</p>
             
             <div class="login-field">
                 <img src="/icons/user_icon.png" alt="user icon">
                 <input type="text" placeholder="Display name" id="usernameDisplay" disabled>
                 <button class="change-btn" onclick="openChangeUsernameModal()">Change</button>
+            </div>
+
+            <div class="login-field">
+                <img src="/icons/password_icon.png" alt="password icon">
+                <input type="password" placeholder="••••••••" disabled>
+                <button class="change-btn" onclick="showPasswordUnavailable()">Change</button>
             </div>
         </div>
 
@@ -505,6 +543,10 @@
                 <a href="Terms&Conditions_Page.html" target="_blank" class="contact-link">Terms and Conditions</a>
                 <a href="PrivacyPolicy.html" target="_blank" class="contact-link">Privacy Policy</a>
             </div>
+        </div>
+
+        <div class="delete-account-container">
+            <button class="delete-account-btn" onclick="showDeleteUnavailable()">Delete account</button>
         </div>
 
     </div>
@@ -598,6 +640,14 @@
                 closeChangeUsernameModal();
             }
         });
+
+        function showPasswordUnavailable() {
+            showNotification('Password changes need real login. This is not available yet.', 'error');
+        }
+
+        function showDeleteUnavailable() {
+            showNotification('Deleting an account needs real login. This is not available yet.', 'error');
+        }
 
         // ============================================
         // NOTIFICATION SYSTEM
