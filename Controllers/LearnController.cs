@@ -138,15 +138,47 @@ public class LearnController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
         {
-            var run = await _runner.CompileAndRunAsync(code);
-            if (run.Stage == RunStage.CompileError)
+            RunResult? run = null;
+            try
             {
-                var f = await _friendly.TranslateAsync(run.StdErr, code);
-                error = f.Line is int n ? $"Line {n}: {f.Message}" : f.Message;
-                help = f.Help;
+                run = await _runner.CompileAndRunAsync(code);
             }
-            else if (run.Stage == RunStage.Ok)
-                shown = run.StdOut;   // compiles, but wrong result
+            catch (Exception ex)
+            {
+                // javac or java could not start: no JDK on PATH and no Java:BinPath
+                // Real cause (missing JDK) is for you, not learners
+                Console.Error.WriteLine("Java runner failed: " + ex.Message);
+                error = "We couldn't run your code right now.";
+                help = "Your code is fine. Please try again in a moment.";
+            }
+
+            if (run != null)
+            {
+                switch (run.Stage)
+                {
+                    case RunStage.CompileError:
+                        var f = await _friendly.TranslateAsync(run.StdErr, code);
+                        error = f.Line is int n ? $"Line {n}: {f.Message}" : f.Message;
+                        help = f.Help;
+                        break;
+                    case RunStage.Ok:
+                        shown = run.StdOut;   // compiles, but wrong result
+                        break;
+                    case RunStage.Busy:
+                        error = "The server is busy right now.";
+                        help = "Wait a few seconds and try again.";
+                        break;
+                    case RunStage.CompileTimedOut:
+                    case RunStage.RunTimedOut:
+                        error = "Your code took too long to run.";
+                        help = "Check for a loop that never ends.";
+                        break;
+                    case RunStage.RuntimeError:
+                        error = "Your program stopped because of an error.";
+                        help = "Read your code again and check what each line does.";
+                        break;
+                }
+            }
         }
 
         return Ok(new { correct = false, message = help, error, output = shown });
