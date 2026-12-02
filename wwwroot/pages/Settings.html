@@ -108,14 +108,6 @@
             letter-spacing: 2px;
         }
 
-        .login-field input[type="password"] {
-            letter-spacing: 3px;
-        }
-
-        .login-field input[type="password"]::placeholder {
-            letter-spacing: 2px;
-        }
-
         .login-field input:disabled {
             opacity: 0.7;
         }
@@ -225,31 +217,6 @@
             color: #4a4742;
         }
 
-        .delete-account-container {
-            text-align: center;
-            margin-top: 30px;
-            margin-bottom: 300px !important;
-            padding-bottom: 200px !important;
-            width: 580px;
-        }
-
-        .delete-account-btn {
-            background: none;
-            border: none;
-            color: #9c83ff;
-            font-family: 'Bricolage Grotesque', sans-serif;
-            font-size: 18px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.3s;
-            text-decoration: none;
-        }
-
-        .delete-account-btn:hover {
-            text-decoration: underline;
-            color: #9c83ff;
-        }
-
         /* Modal Styles */
         .modal {
             display: none;
@@ -318,15 +285,6 @@
             background: #6b5876;
         }
 
-        .modal-btn.delete {
-            background: #d94a4a;
-            color: white;
-        }
-
-        .modal-btn.delete:hover {
-            background: #b93939;
-        }
-
         .modal-btn.save {
             background: #6b9e6b;
             color: white;
@@ -336,7 +294,7 @@
             background: #5a8a5a;
         }
 
-        /* Change Username/Password Modal Styles */
+        /* Change Username Modal Styles */
         .modal-content.change-modal {
             max-width: 400px;
         }
@@ -614,43 +572,6 @@
         </div>
     </div>
 
-    <!-- Change Password Modal -->
-    <div class="modal" id="changePasswordModal">
-        <div class="modal-content change-modal">
-            <h2 class="modal-title">Change Password</h2>
-            <div class="modal-input-group">
-                <label class="modal-input-label">Current Password</label>
-                <input type="password" class="modal-input" id="currentPassword" placeholder="Enter current password">
-            </div>
-            <div class="modal-input-group">
-                <label class="modal-input-label">New Password</label>
-                <input type="password" class="modal-input" id="newPassword" placeholder="Enter new password">
-            </div>
-            <div class="modal-input-group">
-                <label class="modal-input-label">Confirm New Password</label>
-                <input type="password" class="modal-input" id="confirmPassword" placeholder="Confirm new password">
-            </div>
-            <div class="modal-buttons">
-                <button class="modal-btn cancel" onclick="closeChangePasswordModal()">Cancel</button>
-                <button class="modal-btn save" onclick="savePassword()">Save</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Delete Confirmation Modal -->
-    <div class="modal" id="deleteModal">
-        <div class="modal-content">
-            <h2 class="modal-title">Are you sure?</h2>
-            <p class="modal-text">
-                Deleting your account is permanent and cannot be undone. All your progress, coins, and data will be lost forever.
-            </p>
-            <div class="modal-buttons">
-                <button class="modal-btn cancel" onclick="hideDeleteModal()">Cancel</button>
-                <button class="modal-btn delete" onclick="confirmDelete()">Delete Account</button>
-            </div>
-        </div>
-    </div>
-
     <!-- Success Notification -->
     <div class="notification" id="notification"></div>
 
@@ -719,55 +640,6 @@
         document.getElementById('changeUsernameModal').addEventListener('click', function(e) {
             if (e.target === this) {
                 closeChangeUsernameModal();
-            }
-        });
-
-        // ============================================
-        // PASSWORD MANAGEMENT
-        // ============================================
-        function openChangePasswordModal() {
-            document.getElementById('currentPassword').value = '';
-            document.getElementById('newPassword').value = '';
-            document.getElementById('confirmPassword').value = '';
-            document.getElementById('changePasswordModal').classList.add('active');
-        }
-
-        function closeChangePasswordModal() {
-            document.getElementById('changePasswordModal').classList.remove('active');
-        }
-
-        function savePassword() {
-            closeChangePasswordModal();
-            showNotification('Changing a password needs real login. This is not available yet.', 'error');
-        }
-
-        // Close modal when clicking outside
-        document.getElementById('changePasswordModal').addEventListener('click', function(e) {
-            if (e.target === this) {
-                closeChangePasswordModal();
-            }
-        });
-
-        // ============================================
-        // DELETE ACCOUNT
-        // ============================================
-        function showDeleteModal() {
-            document.getElementById('deleteModal').classList.add('active');
-        }
-
-        function hideDeleteModal() {
-            document.getElementById('deleteModal').classList.remove('active');
-        }
-
-        function confirmDelete() {
-            hideDeleteModal();
-            showNotification('Deleting an account needs real login. This is not available yet.', 'error');
-        }
-
-        // Close modal when clicking outside
-        document.getElementById('deleteModal').addEventListener('click', function(e) {
-            if (e.target === this) {
-                hideDeleteModal();
             }
         });
 

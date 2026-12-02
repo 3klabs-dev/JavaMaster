@@ -21,6 +21,7 @@ const JM = {
     dailyAnswer: (answer)         => api('/daily/answer', { method: 'POST', body: JSON.stringify({ answer }) }),
     repair:      ()               => api('/streak/repair', { method: 'POST' }),
     saveProfile: (profile)        => api('/me/profile', { method: 'PATCH', body: JSON.stringify(profile) }),
+    useItem:     (code, quantity) => api('/me/items/use', { method: 'POST', body: JSON.stringify({ code, quantity }) }),
     decks:        ()               => api('/decks'),
     deck:         (id)             => api('/decks/' + encodeURIComponent(id)),
     createDeck:   (deck)           => api('/decks', { method: 'POST', body: JSON.stringify(deck) }),

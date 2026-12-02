@@ -86,6 +86,46 @@ public class MeController : ControllerBase
     }
 
     public record ProfileRequest(string? FullName, string? School, string? Grade, string? Avatar);
+    public record UseItemRequest(string? Code, int Quantity);
+
+    // Items that can be spent from a page. Streak repairs have their own
+    // endpoint because they also change the streak date.
+    private static readonly string[] UsableItems = { "HINT", "HEAL_POTION" };
+
+    [HttpPost("items/use")]
+    public async Task<IActionResult> UseItem([FromBody] UseItemRequest? req)
+    {
+        if (req == null) return BadRequest(new { error = "Missing item." });
+
+        var code = (req.Code ?? "").Trim().ToUpperInvariant();
+        if (!UsableItems.Contains(code))
+            return BadRequest(new { error = "That item cannot be used here." });
+        if (req.Quantity < 1 || req.Quantity > 10)
+            return BadRequest(new { error = "Choose between 1 and 10 items." });
+
+        // Consuming an item changes the player row, so wait for any other
+        // purchase or reward for this player to finish first.
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        var user = await UserRowLock.AcquireAsync(_db, _me);
+
+        var item = await _db.ShopItems.FirstOrDefaultAsync(s => s.Code == code && s.IsActive);
+        if (item == null) return NotFound(new { error = "Item not found." });
+
+        var inventory = await _db.UserInventory.FindAsync(user.Id, item.Id);
+        var owned = inventory?.Quantity ?? 0;
+        if (owned < req.Quantity)
+            return BadRequest(new
+            {
+                error = $"You need {req.Quantity} {item.Name}, but you have {owned}.",
+                owned
+            });
+
+        inventory!.Quantity = owned - req.Quantity;
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        return Ok(new { code, quantity = inventory.Quantity });
+    }
 
     // Saves the profile. A field that is left out stays as it is, and a field sent
     // as an empty string is cleared - so a page can change one thing without

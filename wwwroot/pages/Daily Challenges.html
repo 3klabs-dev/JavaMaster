@@ -207,39 +207,6 @@ body {
 let selectedIndex = -1, isAnswered = false, checking = false;
 let dailyQuestion = null, reward = null, claimed = false;
 
-const questionPool = [
-    {
-        question: 'What data type is used to store a single 16-bit Unicode character?',
-        options: ['String', 'char', 'int', 'byte'],
-        correctAnswer: 1, wrongAnswers: [0, 2, 3],
-        explanation: 'The char data type is used to store a single 16-bit Unicode character in Java. Unlike String which stores multiple characters, char holds exactly one character.'
-    },
-    {
-        question: 'What is the default value of a Boolean variable in a class?',
-        options: ['true', 'false', 'null', '0'],
-        correctAnswer: 1, wrongAnswers: [0, 2, 3],
-        explanation: 'In Java, the default value of a Boolean variable declared in a class is false. This is automatically assigned if no initial value is provided.'
-    },
-    {
-        question: 'What package must be imported to use the Scanner class?',
-        options: ['java.io.*', 'java.input.*', 'java.scanner.*', 'java.util.*'],
-        correctAnswer: 3, wrongAnswers: [0, 1, 2],
-        explanation: 'The Scanner class is part of the java.util package. You must import java.util.* or java.util.Scanner to use it for reading user input.'
-    },
-    {
-        question: 'Which control statement is used to execute one block from many choices?',
-        options: ['if', 'switch', 'loop', 'select'],
-        correctAnswer: 1, wrongAnswers: [0, 2, 3],
-        explanation: 'The switch statement allows you to execute one block of code from multiple choices based on the value of a variable. It\'s more efficient than multiple if-else statements for many conditions.'
-    },
-    {
-        question: 'How do you create an array of integers with 5 elements?',
-        options: ['int arr[] = new int[5];', 'int arr = new int(5);', 'int[5] arr;', 'array int[5];'],
-        correctAnswer: 0, wrongAnswers: [1, 2, 3],
-        explanation: 'In Java, you create an array using the syntax: int arr[] = new int[5]; or int[] arr = new int[5];. This allocates memory for 5 integer elements.'
-    }
-];
-
 /* ---------- Helpers ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');

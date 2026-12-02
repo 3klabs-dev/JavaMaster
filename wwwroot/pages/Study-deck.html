@@ -780,11 +780,11 @@
     <div class="items">
       <button class="item" id="potionBtn" aria-label="Heal potion">
         <img src="/icons/heal potion.png" alt="hp">
-        <span class="badge" id="potionCount">12</span>
+        <span class="badge" id="potionCount">0</span>
       </button>
       <button class="item" id="hintBtn" aria-label="Use hint">
         <img src="/icons/key.png" alt="hint">
-        <span class="badge" id="hintCount">6</span>
+        <span class="badge" id="hintCount">0</span>
       </button>
     </div>
 
@@ -882,6 +882,19 @@
       gate.hidden = false;
     }
 
+    async function loadInventory() {
+      try {
+        const me = await JM.me();
+        const inventory = me.inventory || {};
+        potions = Number(inventory.HEAL_POTION) || 0;
+        hints = Number(inventory.HINT) || 0;
+      } catch (e) {
+        console.error("Could not load your items", e);
+        potions = 0;
+        hints = 0;
+      }
+    }
+
     async function loadDeck() {
       if (!DECK_ID || !/^\d+$/.test(DECK_ID)) {
         showDeckGate("Choose a deck from the Lobby first.");
@@ -915,8 +928,8 @@
     const MAX_HP = MAX_HEARTS * HP_PER_HEART;
     const DAMAGE = 1;         // wrong answer = half heart
     let hp = MAX_HP;
-    let potions = 12;
-    let hints = 6;
+    let potions = 0;
+    let hints = 0;
     let index = 0;
     // per question: { selected, status: idle|correct|wrong|revealed, removed: [] , hintUsed }
     const shuffle = arr => {
@@ -1678,6 +1691,7 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
       if (item.options.length - st.removed.length <= 2) return;
       if (!SESSION_ID) return;
 
+      hintBtn.disabled = true;   // stop a double-click from spending two items
       let index = null;
       try {
         const exclude = st.removed.slice();
@@ -1687,22 +1701,43 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
         }));
       } catch (e) {
         console.error("Could not load a hint", e);
+        render();
         return;
       }
-      if (index === null || index === undefined) return;
+      if (index === null || index === undefined) { render(); return; }
+
+      try {
+        const result = await JM.useItem("HINT", 1);
+        hints = Number(result.quantity) || 0;
+      } catch (e) {
+        console.error("Could not use a hint", e);
+        if (e.data && typeof e.data.owned === "number") hints = e.data.owned;
+        render();
+        return;
+      }
 
       st.removed.push(index);
       if (st.selected === index) st.selected = null;
       st.hintsUsed++;
-      hints--;
       sfx("hintSound");
       render();
     }
 
-    function usePotion() {
+    async function usePotion() {
       if (mode !== "quiz") return;               // lose screen uses Refill button
       if (potions <= 0 || hp >= MAX_HP) return;  // no potion or full HP
-      potions--;
+
+      potionBtn.disabled = true;
+      try {
+        const result = await JM.useItem("HEAL_POTION", 1);
+        potions = Number(result.quantity) || 0;
+      } catch (e) {
+        console.error("Could not use a heal potion", e);
+        if (e.data && typeof e.data.owned === "number") potions = e.data.owned;
+        render();
+        return;
+      }
+
       hp = Math.min(MAX_HP, hp + HP_PER_HEART);  // +1 full heart
       sfx("healSound");
       render();
@@ -1730,9 +1765,20 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
         check();
       }
     });
-    $("refillBtn").addEventListener("click", () => {
+    $("refillBtn").addEventListener("click", async () => {
       if (potions < REFILL_COST) return;
-      potions -= REFILL_COST;
+      $("refillBtn").disabled = true;
+
+      try {
+        const result = await JM.useItem("HEAL_POTION", REFILL_COST);
+        potions = Number(result.quantity) || 0;
+      } catch (e) {
+        console.error("Could not refill your hearts", e);
+        if (e.data && typeof e.data.owned === "number") potions = e.data.owned;
+        render();
+        return;
+      }
+
       hp = MAX_HP;
       mode = "quiz";
       sfx("healSound");
@@ -1796,9 +1842,7 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
       setTimeout(() => { mode = "finish"; render(); }, 2300);   // set first, animation can't block it
       const r = b.getBoundingClientRect();
       coinFx.burst(r.left + r.width / 2, r.top + r.height / 2);
-      const xn = $("xpNum"); if (xn) countDown(xn, REWARD.xp, 0, 1200);
     }
-    function countDown(el,from,to,d){const t0=performance.now();(function f(n){const t=Math.min((n-t0)/d,1),e=1-Math.pow(1-t,3);el.textContent=Math.round(from+(to-from)*e);if(t<1)requestAnimationFrame(f)})(t0)}
 
     /* ---------- Gold coin burst (shared) ---------- */
     const coinFx = JMCoinBurst.create('coins');
@@ -1809,6 +1853,8 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
       const ok = await loadDeck();
       if (!ok) return;
       playBg();
+      render();
+      await loadInventory();
       render();
     };
   </script>
