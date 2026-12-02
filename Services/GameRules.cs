@@ -30,4 +30,10 @@ public static class GameRules
     // A deck built in the deck builder is stored as one JSON array of cards.
     public const int DeckCardMaxCount = 100;
     public const int DeckCardsMaxJsonLength = 200_000;
+
+    // Sharing and playing a deck.
+    public const int DeckShareCodeLength = 6;
+    public const int DeckPassAccuracy = 60;
+    public const int DeckCompletionXp = 120;
+    public const int DeckCompletionCoins = 30;
 }

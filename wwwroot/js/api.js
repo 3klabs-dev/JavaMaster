@@ -21,7 +21,17 @@ const JM = {
     dailyAnswer: (answer)         => api('/daily/answer', { method: 'POST', body: JSON.stringify({ answer }) }),
     repair:      ()               => api('/streak/repair', { method: 'POST' }),
     saveProfile: (profile)        => api('/me/profile', { method: 'PATCH', body: JSON.stringify(profile) }),
-    createDeck:  (deck)           => api('/decks', { method: 'POST', body: JSON.stringify(deck) })
+    decks:        ()               => api('/decks'),
+    deck:         (id)             => api('/decks/' + encodeURIComponent(id)),
+    createDeck:   (deck)           => api('/decks', { method: 'POST', body: JSON.stringify(deck) }),
+    deckByCode:   (code)           => api('/decks/code/' + encodeURIComponent(code)),
+    updateDeck:   (id, deck)       => api('/decks/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(deck) }),
+    setDeckShare: (id, share)      => api('/decks/' + encodeURIComponent(id) + '/share', { method: 'PATCH', body: JSON.stringify({ share }) }),
+    studyDeck:    (id)             => api('/decks/' + encodeURIComponent(id) + '/study'),
+    checkDeck:    (id, answer)     => api('/decks/' + encodeURIComponent(id) + '/check', { method: 'POST', body: JSON.stringify(answer) }),
+    revealDeck:   (id, card)       => api('/decks/' + encodeURIComponent(id) + '/reveal', { method: 'POST', body: JSON.stringify(card) }),
+    hintDeck:     (id, card)       => api('/decks/' + encodeURIComponent(id) + '/hint', { method: 'POST', body: JSON.stringify(card) }),
+    completeDeck: (id, sessionId)  => api('/decks/' + encodeURIComponent(id) + '/complete', { method: 'POST', body: JSON.stringify({ sessionId }) })
 };
 
 /*

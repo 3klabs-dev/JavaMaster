@@ -19,6 +19,10 @@ public class Deck
     // "public" decks can be opened by anyone with the link; "private" only by the owner.
     public string Share { get; set; } = "public";
 
+    // 6-character code a classmate can type on the Lobby to play this deck.
+    // Only public decks can be found with it.
+    public string ShareCode { get; set; } = "";
+
     // JSON array of the cards the builder saved, for example
     // [{"id":1,"type":"multiple-choice","question":"...","options":[...],"correct":0}]
     public string Cards { get; set; } = "[]";

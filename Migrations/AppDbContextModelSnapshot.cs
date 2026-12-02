@@ -64,6 +64,11 @@ namespace JavaMaster.Api.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<string>("ShareCode")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("nvarchar(6)");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -71,7 +76,42 @@ namespace JavaMaster.Api.Migrations
 
                     b.HasIndex("OwnerUserId");
 
+                    b.HasIndex("ShareCode")
+                        .IsUnique()
+                        .HasFilter("[ShareCode] <> ''");
+
                     b.ToTable("Decks");
+                });
+
+            modelBuilder.Entity("JavaMaster.Api.Entities.DeckStudySession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AnswersJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DeckId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeckId");
+
+                    b.HasIndex("UserId", "DeckId", "CompletedAt");
+
+                    b.ToTable("DeckStudySessions");
                 });
 
             modelBuilder.Entity("JavaMaster.Api.Entities.LearnNode", b =>
@@ -518,6 +558,32 @@ namespace JavaMaster.Api.Migrations
                     b.ToTable("UserDailyChallenges");
                 });
 
+            modelBuilder.Entity("JavaMaster.Api.Entities.UserDeckProgress", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DeckId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BestAccuracy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LastPlayedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TimesCompleted")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId", "DeckId");
+
+                    b.HasIndex("DeckId");
+
+                    b.HasIndex("UserId", "LastPlayedAt");
+
+                    b.ToTable("UserDeckProgress");
+                });
+
             modelBuilder.Entity("JavaMaster.Api.Entities.UserInventory", b =>
                 {
                     b.Property<int>("UserId")
@@ -571,6 +637,25 @@ namespace JavaMaster.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("JavaMaster.Api.Entities.DeckStudySession", b =>
+                {
+                    b.HasOne("JavaMaster.Api.Entities.Deck", "Deck")
+                        .WithMany()
+                        .HasForeignKey("DeckId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("JavaMaster.Api.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Deck");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("JavaMaster.Api.Entities.LearnNode", b =>
@@ -635,6 +720,25 @@ namespace JavaMaster.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("LearnNode");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("JavaMaster.Api.Entities.UserDeckProgress", b =>
+                {
+                    b.HasOne("JavaMaster.Api.Entities.Deck", "Deck")
+                        .WithMany()
+                        .HasForeignKey("DeckId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("JavaMaster.Api.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Deck");
 
                     b.Navigation("User");
                 });

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using JavaMaster.Api.Data;
 using JavaMaster.Api.Entities;
@@ -12,6 +13,9 @@ namespace JavaMaster.Api.Controllers;
 public class DecksController : ControllerBase
 {
     private static readonly string[] ShareValues = { "public", "private" };
+
+    // No 0/O or 1/I, so a code is easy to read out loud.
+    private const string ShareCodeChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _me;
@@ -33,6 +37,13 @@ public class DecksController : ControllerBase
         string? Share,
         JsonElement? Cards);
 
+    public record DeckCheckRequest(Guid SessionId, int CardIndex, JsonElement Answer);
+    public record DeckRevealRequest(Guid SessionId, int CardIndex);
+    public record DeckHintRequest(Guid SessionId, int CardIndex, int[]? Exclude);
+    public record DeckFinishRequest(Guid SessionId);
+
+    private record StudyAnswerState(bool FirstTryCorrect, int Attempts);
+
     // The player's own decks, newest edited first.
     [HttpGet]
     public async Task<IActionResult> List()
@@ -44,7 +55,7 @@ public class DecksController : ControllerBase
             .OrderByDescending(d => d.UpdatedAt)
             .ToListAsync();
 
-        return Ok(decks.Select(Summary));
+        return Ok(decks.Select(d => Summary(d, user.Id)));
     }
 
     // A deck opens for its owner, and for anyone with the link when it is public.
@@ -57,7 +68,27 @@ public class DecksController : ControllerBase
         if (deck.OwnerUserId != user.Id && deck.Share != "public")
             return NotFound(new { error = "Deck not found." });
 
-        return Ok(Summary(deck));
+        return deck.OwnerUserId == user.Id
+            ? Ok(Summary(deck, user.Id))
+            : Ok(PublicSummary(deck));
+    }
+
+    // A shared deck shows its details but not its cards or answer keys.
+    [HttpGet("code/{code}")]
+    public async Task<IActionResult> FindByCode(string code)
+    {
+        var clean = (code ?? "").Trim().ToUpperInvariant();
+        if (clean.Length != GameRules.DeckShareCodeLength)
+            return NotFound(new { error = "No public deck matches that code." });
+
+        var found = await _db.Decks
+            .AsNoTracking()
+            .Where(d => d.ShareCode == clean && d.Share == "public")
+            .Select(d => new { d.Id })
+            .FirstOrDefaultAsync();
+
+        if (found == null) return NotFound(new { error = "No public deck matches that code." });
+        return Ok(new { id = found.Id });
     }
 
     [HttpPost]
@@ -70,13 +101,14 @@ public class DecksController : ControllerBase
 
         var deck = applied.deck!;
         deck.OwnerUserId = user.Id;
+        deck.ShareCode = await NewShareCodeAsync();
         deck.CreatedAt = DateTime.UtcNow;
         deck.UpdatedAt = deck.CreatedAt;
 
         _db.Decks.Add(deck);
         await _db.SaveChangesAsync();
 
-        return StatusCode(201, Summary(deck));
+        return StatusCode(201, Summary(deck, user.Id));
     }
 
     // Publishes or saves a deck. Only the fields that were sent are replaced.
@@ -93,7 +125,7 @@ public class DecksController : ControllerBase
         deck.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        return Ok(Summary(deck));
+        return Ok(Summary(deck, user.Id));
     }
 
     [HttpDelete("{id:int}")]
@@ -106,6 +138,231 @@ public class DecksController : ControllerBase
         _db.Decks.Remove(deck);
         await _db.SaveChangesAsync();
         return NoContent();
+    }
+
+    // Public or Private. This does not move UpdatedAt, because changing who can
+    // see a deck is not an edit of its cards.
+    [HttpPatch("{id:int}/share")]
+    public async Task<IActionResult> SetShare(int id, [FromBody] DeckRequest? req)
+    {
+        var share = req?.Share ?? "";
+        if (!ShareValues.Contains(share))
+            return BadRequest(new { error = "Share must be public or private." });
+
+        var user = await _me.GetAsync();
+        var deck = await _db.Decks.FirstOrDefaultAsync(d => d.Id == id && d.OwnerUserId == user.Id);
+        if (deck == null) return NotFound(new { error = "Deck not found." });
+
+        deck.Share = share;
+        await _db.SaveChangesAsync();
+        return Ok(new { id = deck.Id, share = deck.Share });
+    }
+
+    // Starts a study session. The browser gets questions without answer keys.
+    [HttpGet("{id:int}/study")]
+    public async Task<IActionResult> Study(int id)
+    {
+        var user = await _me.GetAsync();
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        if (deck == null || (deck.OwnerUserId != user.Id && deck.Share != "public"))
+            return NotFound(new { error = "Deck not found." });
+
+        var questions = DeckStudy.Questions(deck.Cards);
+        if (questions.Count == 0)
+            return BadRequest(new { error = "This deck has no playable cards yet." });
+
+        var session = new DeckStudySession { UserId = user.Id, DeckId = deck.Id };
+        _db.DeckStudySessions.Add(session);
+        await _db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            sessionId = session.Id,
+            deck = DeckInfo(deck, user.Id, questions.Count),
+            questions
+        });
+    }
+
+    // One answer. The server checks it and remembers whether the first try was right.
+    [HttpPost("{id:int}/check")]
+    public async Task<IActionResult> Check(int id, [FromBody] DeckCheckRequest? req)
+    {
+        if (req == null) return BadRequest(new { error = "Missing answer." });
+
+        var user = await _me.GetAsync();
+        var session = await FindSessionAsync(id, req.SessionId, user.Id);
+        if (session == null || session.CompletedAt != null)
+            return BadRequest(new { error = "This study session is not active." });
+
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        var card = deck == null ? null : DeckStudy.CardAt(deck.Cards, req.CardIndex);
+        if (card == null || DeckStudy.Reveal(card.Value) == null)
+            return BadRequest(new { error = "Unknown card." });
+
+        var result = DeckStudy.Check(card.Value, req.Answer);
+        var key = req.CardIndex.ToString();
+        var answers = ReadAnswers(session.AnswersJson);
+        if (answers.TryGetValue(key, out var existing))
+            answers[key] = existing with { Attempts = existing.Attempts + 1 };
+        else
+            answers[key] = new StudyAnswerState(result.Correct, 1);
+
+        session.AnswersJson = JsonSerializer.Serialize(answers);
+        await _db.SaveChangesAsync();
+        return Ok(new { correct = result.Correct, wrong = result.Wrong });
+    }
+
+    // Reveal is an explicit hint, so it marks the card as not correct on the first try.
+    [HttpPost("{id:int}/reveal")]
+    public async Task<IActionResult> Reveal(int id, [FromBody] DeckRevealRequest? req)
+    {
+        if (req == null) return BadRequest(new { error = "Missing card." });
+
+        var user = await _me.GetAsync();
+        var session = await FindSessionAsync(id, req.SessionId, user.Id);
+        if (session == null || session.CompletedAt != null)
+            return BadRequest(new { error = "This study session is not active." });
+
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        var card = deck == null ? null : DeckStudy.CardAt(deck.Cards, req.CardIndex);
+        var answer = card == null ? null : DeckStudy.Reveal(card.Value);
+        if (answer == null) return BadRequest(new { error = "Unknown card." });
+
+        var key = req.CardIndex.ToString();
+        var answers = ReadAnswers(session.AnswersJson);
+        if (!answers.ContainsKey(key))
+            answers[key] = new StudyAnswerState(false, 0);   // not right on the first try
+        session.AnswersJson = JsonSerializer.Serialize(answers);
+        await _db.SaveChangesAsync();
+        return Ok(new { answer });
+    }
+
+    // A hint only names a wrong option; it never sends the correct answer.
+    [HttpPost("{id:int}/hint")]
+    public async Task<IActionResult> Hint(int id, [FromBody] DeckHintRequest? req)
+    {
+        if (req == null) return BadRequest(new { error = "Missing card." });
+
+        var user = await _me.GetAsync();
+        var session = await FindSessionAsync(id, req.SessionId, user.Id);
+        if (session == null || session.CompletedAt != null)
+            return BadRequest(new { error = "This study session is not active." });
+
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        var card = deck == null ? null : DeckStudy.CardAt(deck.Cards, req.CardIndex);
+        if (card == null) return BadRequest(new { error = "Unknown card." });
+
+        return Ok(new { index = DeckStudy.Hint(card.Value, req.Exclude ?? Array.Empty<int>()) });
+    }
+
+    // Finishing a deck pays XP and coins once. The score comes from the
+    // server-side first-try results, never from a number sent by the browser.
+    [HttpPost("{id:int}/complete")]
+    public async Task<IActionResult> Complete(int id, [FromBody] DeckFinishRequest? req)
+    {
+        if (req == null || req.SessionId == Guid.Empty)
+            return BadRequest(new { error = "Missing study session." });
+
+        var access = await _me.GetAsync();
+        var session = await FindSessionAsync(id, req.SessionId, access.Id);
+        if (session == null) return NotFound(new { error = "Study session not found." });
+        if (session.CompletedAt != null)
+            return BadRequest(new { error = "This study session is already finished." });
+
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        if (deck == null) return NotFound(new { error = "Deck not found." });
+
+        var total = DeckStudy.Questions(deck.Cards).Count;
+        var answers = ReadAnswers(session.AnswersJson);
+        var correct = answers.Values.Count(a => a.FirstTryCorrect);
+        var accuracy = total == 0 ? 0 : (int)Math.Round(correct * 100.0 / total);
+
+        if (accuracy < GameRules.DeckPassAccuracy)
+        {
+            session.CompletedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return BadRequest(new
+            {
+                error = $"You need at least {GameRules.DeckPassAccuracy}% accuracy to pass.",
+                accuracy
+            });
+        }
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        var user = await UserRowLock.AcquireAsync(_db, _me);
+
+        var progress = await _db.UserDeckProgress.FindAsync(user.Id, deck.Id);
+        var firstTime = progress == null;
+        var xp = firstTime ? GameRules.DeckCompletionXp : 0;
+        var coins = firstTime ? GameRules.DeckCompletionCoins : 0;
+
+        var ranks = await _db.Ranks.ToListAsync();
+        var rankBefore = RankCalculator.For(user.TotalXp, ranks);
+        var xpBefore = user.TotalXp;
+
+        user.TotalXp += xp;
+        user.XpUpdatedAt = DateTime.UtcNow;
+        user.Coins += coins;
+
+        if (progress == null)
+        {
+            progress = new UserDeckProgress { UserId = user.Id, DeckId = deck.Id };
+            _db.UserDeckProgress.Add(progress);
+        }
+        progress.TimesCompleted++;
+        progress.BestAccuracy = Math.Max(progress.BestAccuracy, accuracy);
+        progress.LastPlayedAt = DateTime.UtcNow;
+        session.CompletedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        var rankAfter = RankCalculator.For(user.TotalXp, ranks);
+        return Ok(new
+        {
+            xpBefore,
+            xpAfter = user.TotalXp,
+            xpEarned = xp,
+            rankBefore = rankBefore.Name,
+            rankAfter = rankAfter.Name,
+            rankIcon = "/rank titles/" + rankAfter.IconFile,
+            rankMinXp = rankAfter.RankMinXp,
+            rankMaxXp = rankAfter.RankMaxXp,
+            coinsEarned = coins,
+            coinsTotal = user.Coins,
+            firstTime,
+            accuracy,
+            bestAccuracy = progress.BestAccuracy
+        });
+    }
+
+    private Task<DeckStudySession?> FindSessionAsync(int deckId, Guid sessionId, int userId) =>
+        _db.DeckStudySessions.FirstOrDefaultAsync(s =>
+            s.Id == sessionId && s.UserId == userId && s.DeckId == deckId);
+
+    private static Dictionary<string, StudyAnswerState> ReadAnswers(string json)
+    {
+        try { return JsonSerializer.Deserialize<Dictionary<string, StudyAnswerState>>(json) ?? new(); }
+        catch (JsonException) { return new(); }
+    }
+
+    private static object DeckInfo(Deck deck, int userId, int items)
+    {
+        string[] types;
+        try { types = JsonSerializer.Deserialize<string[]>(deck.QuestionTypes) ?? Array.Empty<string>(); }
+        catch (JsonException) { types = Array.Empty<string>(); }
+
+        return new
+        {
+            id = deck.Id,
+            name = deck.Name,
+            cover = deck.CoverNumber,
+            items,
+            share = deck.Share,
+            shareCode = deck.ShareCode,
+            isOwner = deck.OwnerUserId == userId,
+            types
+        };
     }
 
     private record Applied(Deck? deck, string? error);
@@ -205,7 +462,7 @@ public class DecksController : ControllerBase
         return new(deck, null);
     }
 
-    private static object Summary(Deck deck)
+    private static object Summary(Deck deck, int userId)
     {
         JsonElement cards;
         string[] types;
@@ -226,10 +483,52 @@ public class DecksController : ControllerBase
             cover = deck.CoverNumber,
             items = deck.ItemCount,
             share = deck.Share,
+            shareCode = deck.ShareCode,
+            isOwner = deck.OwnerUserId == userId,
             types,
             cards,
             createdAt = Ms(deck.CreatedAt),
             updatedAt = Ms(deck.UpdatedAt)
         };
+    }
+
+    // A public deck that belongs to someone else: metadata only, no cards.
+    private static object PublicSummary(Deck deck)
+    {
+        string[] types;
+        try { types = JsonSerializer.Deserialize<string[]>(deck.QuestionTypes) ?? Array.Empty<string>(); }
+        catch (JsonException) { types = Array.Empty<string>(); }
+
+        static long Ms(DateTime t) =>
+            new DateTimeOffset(DateTime.SpecifyKind(t, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+
+        return new
+        {
+            id = deck.Id,
+            name = deck.Name,
+            description = deck.Description,
+            cover = deck.CoverNumber,
+            items = deck.ItemCount,
+            share = deck.Share,
+            shareCode = deck.ShareCode,
+            isOwner = false,
+            types,
+            cards = Array.Empty<object>(),
+            createdAt = Ms(deck.CreatedAt),
+            updatedAt = Ms(deck.UpdatedAt)
+        };
+    }
+
+    // A new random code that is not already used by another deck.
+    private async Task<string> NewShareCodeAsync()
+    {
+        for (var attempt = 0; attempt < 25; attempt++)
+        {
+            var code = new string(Enumerable.Range(0, GameRules.DeckShareCodeLength)
+                .Select(_ => ShareCodeChars[RandomNumberGenerator.GetInt32(ShareCodeChars.Length)])
+                .ToArray());
+            if (!await _db.Decks.AnyAsync(d => d.ShareCode == code)) return code;
+        }
+        throw new InvalidOperationException("Could not create a unique deck code.");
     }
 }

@@ -23,6 +23,8 @@ public class AppDbContext : DbContext
     public DbSet<UserDailyChallenge> UserDailyChallenges => Set<UserDailyChallenge>();
     public DbSet<UserBadge> UserBadges => Set<UserBadge>();
     public DbSet<Deck> Decks => Set<Deck>();
+    public DbSet<UserDeckProgress> UserDeckProgress => Set<UserDeckProgress>();
+    public DbSet<DeckStudySession> DeckStudySessions => Set<DeckStudySession>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -105,11 +107,34 @@ public class AppDbContext : DbContext
             e.Property(d => d.Name).HasMaxLength(GameRules.DeckNameMaxLength);
             e.Property(d => d.Description).HasMaxLength(GameRules.DeckDescriptionMaxLength);
             e.Property(d => d.Share).HasMaxLength(10);
+            e.Property(d => d.ShareCode).HasMaxLength(GameRules.DeckShareCodeLength);
             e.Property(d => d.Cards).HasColumnType("nvarchar(max)");
             // OwnerUserId is the foreign key; without this EF would add a second,
             // shadow OwnerId column and point the FK at that instead.
             e.HasOne(d => d.Owner).WithMany().HasForeignKey(d => d.OwnerUserId);
             e.HasIndex(d => d.OwnerUserId);
+            // Old rows start with "" until the migration fills them, so the unique
+            // index skips the empty value.
+            e.HasIndex(d => d.ShareCode).IsUnique().HasFilter("[ShareCode] <> ''");
+        });
+
+        b.Entity<UserDeckProgress>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.DeckId });
+            // Deleting a deck removes its progress. The user link does not cascade,
+            // because User -> Deck -> progress is already a cascade path.
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Deck).WithMany().HasForeignKey(x => x.DeckId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.UserId, x.LastPlayedAt });
+        });
+
+        b.Entity<DeckStudySession>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.AnswersJson).HasColumnType("nvarchar(max)");
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Deck).WithMany().HasForeignKey(x => x.DeckId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.UserId, x.DeckId, x.CompletedAt });
         });
     }
 }
