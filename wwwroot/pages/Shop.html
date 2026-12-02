@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Java Master - Shop</title>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+    <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Shop-style.css">
 </head>
@@ -13,7 +13,7 @@
     <!-- Sidebar Navigation -->
     <nav class="sidebar">
         <div class="logo-section">
-            <img src="/logo/horizontal-logo-javamaster.png" alt="Java Master logo" class="logo">
+            <img src="/logo/horizontal-logo-javamaster.webp" alt="Java Master logo" class="logo">
         </div>
 
         <div class="nav-sections">
@@ -126,30 +126,9 @@
     <script src="/js/api.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/coins-sync.js"></script>
+    <script src="/js/profile-dropdown.js"></script>
     <script src="/js/study-modal.js"></script>
     <script>
-        /* ---------- Navbar: dropdown, avatar, logout ---------- */
-        const profileButton = document.getElementById('profileButton');
-        const dropdownMenu = document.getElementById('dropdownMenu');
-        const dropdownIcon = profileButton.querySelector('.dropdown-icon');
-
-        profileButton.addEventListener('click', e => {
-            e.stopPropagation();
-            dropdownMenu.classList.toggle('active');
-            dropdownIcon.classList.toggle('rotated');
-        });
-        document.addEventListener('click', e => {
-            if (!e.target.closest('.profile-button') && !e.target.closest('.dropdown-menu')) {
-                dropdownMenu.classList.remove('active');
-                dropdownIcon.classList.remove('rotated');
-            }
-        });
-
-        document.getElementById('logoutBtn').addEventListener('click', () => {
-            localStorage.removeItem('loggedInUsername');
-            localStorage.removeItem('loggedInPassword');
-        });
-
         /* ---------- Shop data (from the server) ---------- */
         // Names, prices, and owned counts come from the server. Only the icons and the card-to-item map live here.
         const ICONS = {

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Java Master - Progress</title>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+    <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Progress-style.css">
 </head>
@@ -15,7 +15,7 @@
     <nav class="sidebar">
         <!-- Logo -->
         <div class="logo-section">
-            <img src="/logo/horizontal-logo-javamaster.png" alt="Java Master logo" class="logo">
+            <img src="/logo/horizontal-logo-javamaster.webp" alt="Java Master logo" class="logo">
         </div>
 
         <!-- Navigation Links -->
@@ -101,7 +101,7 @@
         <h1 class="page-title">Progress</h1>
 
         <section class="streak-card" id="streakCard">
-            <img id="coffeeIcon" src="/images/cup no streak.png" alt="cup of coffee" class="coffee-icon">
+            <img id="coffeeIcon" src="/images/cup no streak.webp" alt="cup of coffee" class="coffee-icon">
 
             <h2 class="streak-title">Streak<br>days</h2>
 
@@ -185,25 +185,9 @@
     <script src="/js/api.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/coins-sync.js"></script>
+    <script src="/js/profile-dropdown.js"></script>
     <script src="/js/study-modal.js"></script>
     <script>
-        // Dropdown functionality
-        const profileButton = document.getElementById('profileButton');
-        const dropdownMenu = document.getElementById('dropdownMenu');
-        const dropdownIcon = profileButton.querySelector('.dropdown-icon');
-
-        profileButton.addEventListener('click', function(e) {
-            e.stopPropagation();
-            dropdownMenu.classList.toggle('active');
-            dropdownIcon.classList.toggle('rotated');
-        });
-
-        document.addEventListener('click', function(e) {
-            if (!e.target.closest('.profile-button') && !e.target.closest('.dropdown-menu')) {
-                dropdownMenu.classList.remove('active');
-                dropdownIcon.classList.remove('rotated');
-            }
-        });
 
         window.addEventListener('storage', function(e) {
             if (e.key === 'coins') {
@@ -270,9 +254,9 @@
 
             // Steaming cup once today is counted, cold cup before that.
             if (activeToday || streakDays > 0) {
-                coffeeIcon.src = '/images/coffee streak.gif';
+                coffeeIcon.src = '/images/coffee streak.webp';
             } else {
-                coffeeIcon.src = '/images/cup no streak.png';
+                coffeeIcon.src = '/images/cup no streak.webp';
             }
         }
 
@@ -515,17 +499,6 @@
         // Initialize notification badge
         NotificationManager.updateBadge();
 
-        // Logout functionality - clear session data before redirect
-        const logoutBtn = document.getElementById('logoutBtn');
-
-        if (logoutBtn) {
-            logoutBtn.addEventListener('click', function() {
-                // Clear login session data
-                localStorage.removeItem('loggedInUsername');
-                localStorage.removeItem('loggedInPassword');
-                // The link will naturally redirect; no need to prevent default
-            });
-        }
     </script>
 </body>
 </html>

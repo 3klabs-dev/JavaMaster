@@ -13,7 +13,7 @@ public class Deck
     public int CoverNumber { get; set; }      // 1 to 6
     public int ItemCount { get; set; }        // 10, 15 or 20
 
-    // JSON list of type ids, for example ["multiple-choice","fill-blank"]
+    // JSON list of type ids, for example ["multiple-choice","fill-blank-code"]
     public string QuestionTypes { get; set; } = "[]";
 
     // "public" decks can be opened by anyone with the link; "private" only by the owner.

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Java Master - Build Deck</title>
-<link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+<link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/Building-deck-style.css">
 </head>
@@ -229,7 +229,7 @@ const TYPES = [
     { id: 'drag-drop-code',  label: 'Drag and drop code',      chip: 'Drag and Drop Code',      icon: '⠿',  color: '#ef476f', desc: 'Players arrange code pieces into the correct order.' }
 ];
 
-/* ---------- State (kept in memory only) ---------- */
+/* ---------- State (saved when the deck is published) ---------- */
 const $ = id => document.getElementById(id);
 let current = null;      // type used for the card being built
 let picked = null;       // type highlighted in the pop-up, not applied yet
@@ -339,7 +339,7 @@ $('deckTitle').addEventListener('blur', e => {
 });
 
 /* ---------- Multiple choice cards ---------- */
-// Kept in memory only: nothing is sent to the server yet, so a refresh clears the cards.
+// Cards stay in memory while editing, then save with the deck on Publish.
 const MAX_OPT = 60;
 const cards = [];
 let nextId = 1;
@@ -1374,7 +1374,7 @@ $('saveCardBtn').addEventListener('click', saveCard);
 document.addEventListener('click', e => {
     if (confirmId !== null && !e.target.closest('.confirm') && !e.target.closest('.icon-del')) closeConfirm();
 });
-// Cards are not stored anywhere yet, so warn before the page is left with cards in it.
+// Warn before leaving with cards that have not been published yet.
 window.addEventListener('beforeunload', e => {
     if (hasUnsaved()) { e.preventDefault(); e.returnValue = ''; }
 });

@@ -6,7 +6,7 @@
     <title>Java Master - Notifications</title>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
-    <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+    <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     
     <style>
@@ -312,7 +312,7 @@
     <nav class="sidebar">
         <!-- Logo -->
         <div class="logo-section">
-            <img src="/logo/horizontal-logo-javamaster.png" alt="Java Master logo" class="logo">
+            <img src="/logo/horizontal-logo-javamaster.webp" alt="Java Master logo" class="logo">
         </div>
 
         <!-- Navigation Sections -->
@@ -423,27 +423,8 @@
     <script src="/js/notification-manager.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/coins-sync.js"></script>
+    <script src="/js/profile-dropdown.js"></script>
     <script>
-
-        // Dropdown functionality
-        const profileButton = document.getElementById('profileButton');
-        const dropdownMenu = document.getElementById('dropdownMenu');
-        const dropdownIcon = profileButton.querySelector('.dropdown-icon');
-
-        // Toggle dropdown on button click
-        profileButton.addEventListener('click', function(e) {
-            e.stopPropagation();
-            dropdownMenu.classList.toggle('active');
-            dropdownIcon.classList.toggle('rotated');
-        });
-
-        // Close dropdown when clicking outside
-        document.addEventListener('click', function(e) {
-            if (!e.target.closest('.profile-button') && !e.target.closest('.dropdown-menu')) {
-                dropdownMenu.classList.remove('active');
-                dropdownIcon.classList.remove('rotated');
-            }
-        });
 
         // Load and display notifications from localStorage
         function loadNotifications() {
@@ -613,20 +594,6 @@
 
             // Load coins when page loads
         window.addEventListener('DOMContentLoaded', loadCoinsDisplay);
-
-        // Logout functionality - clear session data before redirect
-        const logoutBtn = document.getElementById('logoutBtn');
-
-        if (logoutBtn) {
-            logoutBtn.addEventListener('click', function() {
-                // Clear login session data
-                localStorage.removeItem('loggedInUsername');
-                localStorage.removeItem('loggedInPassword');
-                
-                // The link goes to the home page after clearing the session data.
-                // No need to prevent default or manually redirect
-            });
-        }
 
         // Initialize notification badge
         window.addEventListener('DOMContentLoaded', function() {
