@@ -97,4 +97,38 @@ public class FriendlyErrorService
             e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);   // edits in SSMS show up within 10 minutes
             return await _db.ErrorRules.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.SortOrder).ToListAsync();
         })!;
+
+        public sealed record Friendly(int? Line, string Message, string Help);
+
+    public async Task<Friendly> TranslateAsync(string stderr, string code)
+    {
+        var lines = stderr.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var m = ErrorLine.Match(lines[i]);
+            if (!m.Success) continue;
+
+            var line = int.Parse(m.Groups[1].Value);
+            var raw = m.Groups[2].Value;
+            (string Kind, string Name)? symbol = null;
+            for (var j = i + 1; j < Math.Min(i + 6, lines.Length) && !lines[j].StartsWith("Practice.java:"); j++)
+            {
+                var s = SymbolLine.Match(lines[j]);
+                if (s.Success) { symbol = (s.Groups[1].Value, s.Groups[2].Value); break; }
+            }
+
+            var key = BuildKey(raw, symbol, code);
+            foreach (var rule in await GetRulesAsync())
+            {
+                Match rm;
+                try { rm = Regex.Match(key, rule.Pattern, RegexOptions.None, TimeSpan.FromMilliseconds(200)); }
+                catch (ArgumentException) { continue; }
+                catch (RegexMatchTimeoutException) { continue; }
+                if (rm.Success) return new Friendly(line, Fill(rule.Message, rm), Fill(rule.Help, rm));
+            }
+            return new Friendly(line, "This line doesn't look right.",
+                "Check this line for typos, missing symbols and capital letters.");
+        }
+        return new Friendly(null, "Java couldn't read your code.", "Check your brackets and quotation marks.");
+    }
 }

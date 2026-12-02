@@ -13,7 +13,11 @@ public class LearnController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _me;
-    public LearnController(AppDbContext db, ICurrentUserService me) { _db = db; _me = me; }
+    private readonly JavaRunnerService _runner;
+    private readonly FriendlyErrorService _friendly;
+    public LearnController(AppDbContext db, ICurrentUserService me,
+                           JavaRunnerService runner, FriendlyErrorService friendly)
+    { _db = db; _me = me; _runner = runner; _friendly = friendly; }
 
     public record AnswerRequest(int NodeId, JsonElement Answer);
 
@@ -123,12 +127,29 @@ public class LearnController : ControllerBase
         var praise  = key.TryGetProperty("correctMessage", out var m) ? m.GetString() : null;
         var output  = key.TryGetProperty("output", out var o) ? o.GetString() : null;
 
-        return Ok(new
+        if (correct)
+            return Ok(new { correct = true, message = praise, error = (string?)null, output });
+
+        // Wrong answer: compile the learner's code to find out why.
+        var code = req.Answer.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String
+            ? c.GetString() : null;
+        string? error = null, shown = null;
+        var help = q.Explanation;
+
+        if (!string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
         {
-            correct,
-            message = correct ? praise : q.Explanation,
-            output  = correct ? output : null
-        });
+            var run = await _runner.CompileAndRunAsync(code);
+            if (run.Stage == RunStage.CompileError)
+            {
+                var f = await _friendly.TranslateAsync(run.StdErr, code);
+                error = f.Line is int n ? $"Line {n}: {f.Message}" : f.Message;
+                help = f.Help;
+            }
+            else if (run.Stage == RunStage.Ok)
+                shown = run.StdOut;   // compiles, but wrong result
+        }
+
+        return Ok(new { correct = false, message = help, error, output = shown });
     }
 
     [HttpPost("nodes/{nodeId}/complete")]
