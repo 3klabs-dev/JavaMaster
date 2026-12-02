@@ -40,12 +40,12 @@ public class MeController : ControllerBase
         // Badges earned by finishing lessons for the first time
         var badges = await _db.UserBadges.CountAsync(x => x.UserId == user.Id);
 
-        // Streak days are counted in Philippine time (UTC+8)
+        // Streak days are counted in the configured app timezone.
         var today = StreakService.Today();
 
-        // Seconds until the next Philippine midnight, so the Progress countdown
-        // does not depend on the browser's timezone.
-        var nextMidnightUtc = today.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-8);
+        // Seconds until the next app-timezone midnight, so the Progress
+        // countdown does not depend on the browser's timezone.
+        var nextMidnightUtc = StreakService.NextMidnightUtc(today);
         var secondsUntilReset = (int)Math.Max(0, (nextMidnightUtc - DateTime.UtcNow).TotalSeconds);
 
         var last = user.LastActivityDate;

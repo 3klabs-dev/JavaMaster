@@ -179,7 +179,7 @@ access rules.
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 47, Skipped: 0, Total: 47
+Passed! - Failed: 0, Passed: 48, Skipped: 0, Total: 48
 ```
 
 ### Automatic checks on GitHub
@@ -229,6 +229,14 @@ The rest of the API should not need to change.
 
 > Because there is no real login, do not use real student information in the app
 > yet.
+
+---
+
+## Time zone
+
+Streak days and the daily reset use `App:TimeZone` in `appsettings.json`. It is
+`Asia/Manila` by default. Change it to a time-zone id your server knows if the
+app is used in another region.
 
 ---
 
@@ -453,6 +461,7 @@ Whitespace around a typed answer is ignored, so `"  double  "` is the same as
 
 | Method | Route | What it does |
 |---|---|---|
+| GET | `/health` | service and database health |
 | GET | `/api/me` | the player: coins, XP, rank, streak, inventory, profile |
 | PATCH | `/api/me/profile` | save the name, school, grade, or avatar |
 | POST | `/api/me/items/use` | spend a hint or heal potion |
@@ -525,6 +534,7 @@ wwwroot/              the whole frontend, no build step
   js/lesson.js            the lesson engine
   js/profile-dropdown.js  shared navbar dropdown and logout
   js/share-deck.js        share and join deck windows
+  js/sidebar.js           shared sidebar markup
   lesson/                 one page per lesson
   pages/                  the rest of the screens, including deck building and study
 

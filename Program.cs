@@ -6,6 +6,8 @@ using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+StreakService.Configure(builder.Configuration["App:TimeZone"]);
+
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
     builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -136,11 +138,28 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
+    app.UseHttpsRedirection();
+
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthorization();
 app.MapControllers();
+
+app.MapGet("/health", async (AppDbContext db) =>
+{
+    try
+    {
+        if (await db.Database.CanConnectAsync())
+            return Results.Ok(new { status = "ok" });
+    }
+    catch
+    {
+        // Report an unhealthy database below.
+    }
+
+    return Results.Json(new { status = "unavailable" }, statusCode: 503);
+});
 
 app.Run();
 

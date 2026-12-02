@@ -25,6 +25,14 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Health_ReturnsOk()
+    {
+        var response = await _client.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task PrivateDeck_IsHiddenFromAnotherPlayer()
     {
         var get = await _client.GetAsync($"/api/decks/{_factory.PrivateDeckId}");
