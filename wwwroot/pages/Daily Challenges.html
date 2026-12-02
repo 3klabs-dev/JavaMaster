@@ -249,9 +249,9 @@ document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e =
 
 /* ---------- Audio ---------- */
 function playBg() {
-    if (!pref('bgMusicEnabled')) return;
+    if (!pref('backgroundMusicEnabled')) return;
     const a = $('bgMusic'); a.volume = .3;
-    a.play().catch(() => document.addEventListener('click', () => { if (pref('bgMusicEnabled')) a.play(); }, { once: true }));
+    a.play().catch(() => document.addEventListener('click', () => { if (pref('backgroundMusicEnabled')) a.play(); }, { once: true }));
 }
 function stopBg() { const a = $('bgMusic'); a.pause(); a.currentTime = 0; }
 function sfx(id) {
@@ -259,7 +259,7 @@ function sfx(id) {
     const a = $(id); a.currentTime = 0; a.play().catch(() => {});
 }
 function toggleBg(cb) {
-    try { localStorage.setItem('bgMusicEnabled', cb.checked); } catch (e) {}
+    try { localStorage.setItem('backgroundMusicEnabled', cb.checked); } catch (e) {}
     cb.checked ? playBg() : $('bgMusic').pause();
 }
 function toggleSfx(cb) {
@@ -443,7 +443,7 @@ addEventListener('resize', resize); resize();
 
 /* ---------- Init ---------- */
 async function init() {
-    $('bgT').checked = pref('bgMusicEnabled');
+    $('bgT').checked = pref('backgroundMusicEnabled');
     $('sfxT').checked = pref('soundEffectsEnabled');
     try {
         const d = await JM.daily();

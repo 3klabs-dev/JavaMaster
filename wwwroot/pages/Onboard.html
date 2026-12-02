@@ -922,8 +922,8 @@
 
         // Check if user has already completed onboarding
         if (localStorage.getItem('onboardingCompleted') === 'true') {
-            // User has already done onboarding, redirect to main page
-            window.location.href = 'My level.html';
+            // User has already done onboarding, redirect to the learn path
+            window.location.href = '/pages/Learn.html';
         }
 
         let selectedPurpose = null;
@@ -1253,9 +1253,11 @@
                     await JM.saveProfile(profile);
                 } catch (e) {
                     console.error('Could not save the profile', e);
+                    alert('We could not save your profile. Please check your connection and try again.');
+                    return;
                 }
 
-                // Mark onboarding as completed
+                // Mark onboarding as completed only after the server saved it
                 localStorage.setItem('onboardingCompleted', 'true');
 
                 reasonSection.classList.add('hide');
@@ -1267,7 +1269,7 @@
                      // Wait for typing animation to complete (2 seconds), then wait 4 more seconds before redirect
                     setTimeout(() => {
                         setTimeout(() => {
-                            window.location.href = 'My level.html';
+                            window.location.href = '/pages/Learn.html';
                         }, 4000);
                     }, 2000);
                 }, 500);

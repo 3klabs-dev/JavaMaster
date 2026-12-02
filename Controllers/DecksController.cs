@@ -279,8 +279,7 @@ public class DecksController : ControllerBase
 
         if (accuracy < GameRules.DeckPassAccuracy)
         {
-            session.CompletedAt = DateTime.UtcNow;
-            await _db.SaveChangesAsync();
+            // Leave the session open so the same attempt can be retried.
             return BadRequest(new
             {
                 error = $"You need at least {GameRules.DeckPassAccuracy}% accuracy to pass.",

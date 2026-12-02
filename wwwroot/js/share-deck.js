@@ -117,7 +117,7 @@
 
     const HTML = `
 <div class="jms-dialog jms-share-dialog" role="dialog" aria-modal="true" aria-labelledby="jmsTitle">
-    <button type="button" class="jms-x" aria-label="Close">├ù</button>
+    <button type="button" class="jms-x" aria-label="Close">×</button>
     <h2 id="jmsTitle">Share Deck</h2>
 
     <div class="jms-deck">
@@ -160,7 +160,7 @@
 </div>
 
 <div class="jms-dialog jms-join-dialog" role="dialog" aria-modal="true" aria-labelledby="jmsJoinTitle" hidden>
-    <button type="button" class="jms-x" aria-label="Close">├ù</button>
+    <button type="button" class="jms-x" aria-label="Close">×</button>
     <h2 id="jmsJoinTitle">Play a Shared Deck</h2>
     <p class="jms-sub">Enter the 6-character deck code from a classmate</p>
     <div class="jms-join-boxes" role="group" aria-label="Deck code">
@@ -180,12 +180,12 @@
 
     <div class="jms-join-loading" role="status">
         <span class="jms-spinner" aria-hidden="true"></span>
-        <span>Finding your deckÔÇª</span>
+        <span>Finding your deck…</span>
     </div>
 </div>
 
 <div class="jms-dialog jms-pub-dialog" role="dialog" aria-modal="true" aria-labelledby="jmsPubTitle" hidden>
-    <button type="button" class="jms-x" aria-label="Close">├ù</button>
+    <button type="button" class="jms-x" aria-label="Close">×</button>
     <h2 id="jmsPubTitle">Publish a Deck</h2>
     <p class="jms-sub jms-pub-sub">Select a deck to share with the community</p>
     <div class="jms-pub-list" role="radiogroup" aria-labelledby="jmsPubTitle"></div>
@@ -194,7 +194,7 @@
 </div>
 
 <div class="jms-dialog jms-code-dialog" role="dialog" aria-modal="true" aria-labelledby="jmsCodeTitle" hidden>
-    <button type="button" class="jms-x" aria-label="Close">├ù</button>
+    <button type="button" class="jms-x" aria-label="Close">×</button>
     <h2 id="jmsCodeTitle">Deck Code</h2>
     <p class="jms-sub">Share this code with your classmates</p>
     <p class="jms-code"></p>

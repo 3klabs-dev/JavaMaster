@@ -58,7 +58,7 @@
         }
 
         .settings-section.login-section {
-            height: 310px;
+            height: auto;
         }
 
         .section-title {
@@ -472,7 +472,7 @@
         </div>
 
         <div class="nav-sections">
-            <a href="My level.html" class="nav-item">
+            <a href="Progress.html" class="nav-item">
                 <img src="/icons/level_icon.png" alt="level icon">
                 My level
             </a>
@@ -487,7 +487,7 @@
                 Profile
             </a>
 
-            <a href="Modules.html" class="nav-item">
+            <a href="Learn.html" class="nav-item">
                 <img src="/icons/toga cap.png" alt="decks icon">
                 Modules
             </a>
@@ -552,19 +552,13 @@
 
         <!-- Login Methods Section -->
         <div class="settings-section login-section">
-            <h2 class="section-title">Login methods</h2>
-            <p class="section-subtitle">username & password</p>
+            <h2 class="section-title">Account</h2>
+            <p class="section-subtitle">display name</p>
             
             <div class="login-field">
                 <img src="/icons/user_icon.png" alt="user icon">
-                <input type="text" placeholder="Username" id="usernameDisplay" disabled>
+                <input type="text" placeholder="Display name" id="usernameDisplay" disabled>
                 <button class="change-btn" onclick="openChangeUsernameModal()">Change</button>
-            </div>
-            
-            <div class="login-field">
-                <img src="/icons/password_icon.png" alt="password icon">
-                <input type="password" placeholder="••••••••" disabled>
-                <button class="change-btn" onclick="openChangePasswordModal()">Change</button>
             </div>
         </div>
 
@@ -599,10 +593,6 @@
             </div>
         </div>
 
-        <!-- Delete Account -->
-        <div class="delete-account-container">
-            <button class="delete-account-btn" onclick="showDeleteModal()">Delete account</button>
-        </div>
     </div>
 
     <!-- Change Username Modal -->
@@ -696,13 +686,17 @@
         // ============================================
         // USERNAME MANAGEMENT
         // ============================================
-        function loadUsername() {
-            const savedUsername = localStorage.getItem('username') || 'JavaLearner123';
-            document.getElementById('usernameDisplay').value = savedUsername;
+        async function loadUsername() {
+            try {
+                const me = await JM.me();
+                document.getElementById('usernameDisplay').value = me.fullName || '';
+            } catch (e) {
+                console.error('Could not load the profile from the server', e);
+            }
         }
 
         function openChangeUsernameModal() {
-            const currentUsername = localStorage.getItem('username') || 'JavaLearner123';
+            const currentUsername = document.getElementById('usernameDisplay').value;
             document.getElementById('currentUsername').value = currentUsername;
             document.getElementById('newUsername').value = '';
             document.getElementById('changeUsernameModal').classList.add('active');
@@ -712,30 +706,30 @@
             document.getElementById('changeUsernameModal').classList.remove('active');
         }
 
-        function saveUsername() {
+        async function saveUsername() {
             const newUsername = document.getElementById('newUsername').value.trim();
             
             if (!newUsername) {
-                showNotification('Please enter a new username', 'error');
+                showNotification('Please enter a new name', 'error');
                 return;
             }
 
             if (newUsername.length < 3) {
-                showNotification('Username must be at least 3 characters', 'error');
+                showNotification('Name must be at least 3 characters', 'error');
                 return;
             }
 
-            // Save to localStorage
-            localStorage.setItem('username', newUsername);
-            
-            // Update display
+            try {
+                // The name belongs to the account, so the server saves it.
+                await JM.saveProfile({ fullName: newUsername });
+            } catch (e) {
+                showNotification(e.message || 'Could not save your name', 'error');
+                return;
+            }
+
             document.getElementById('usernameDisplay').value = newUsername;
-            
-            // Close modal
             closeChangeUsernameModal();
-            
-            // Show success notification
-            showNotification('Username changed successfully!');
+            showNotification('Name changed successfully!');
         }
 
         // Close modal when clicking outside
@@ -760,36 +754,8 @@
         }
 
         function savePassword() {
-            const currentPassword = document.getElementById('currentPassword').value;
-            const newPassword = document.getElementById('newPassword').value;
-            const confirmPassword = document.getElementById('confirmPassword').value;
-            
-            if (!currentPassword || !newPassword || !confirmPassword) {
-                showNotification('Please fill in all password fields', 'error');
-                return;
-            }
-
-            if (newPassword.length < 8) {
-                showNotification('Password must be at least 8 characters', 'error');
-                return;
-            }
-
-            if (newPassword !== confirmPassword) {
-                showNotification('New passwords do not match', 'error');
-                return;
-            }
-
-            // In a real app, you would verify the current password with backend
-            // For now, we'll just simulate success
-            
-            // Save to localStorage (in real app, this would be handled by backend)
-            localStorage.setItem('passwordLastChanged', new Date().toISOString());
-            
-            // Close modal
             closeChangePasswordModal();
-            
-            // Show success notification
-            showNotification('Password changed successfully!');
+            showNotification('Changing a password needs real login. This is not available yet.', 'error');
         }
 
         // Close modal when clicking outside
@@ -811,26 +777,8 @@
         }
 
         function confirmDelete() {
-            // Clear all user data from localStorage
-            const keysToKeep = ['backgroundMusicEnabled', 'soundEffectsEnabled']; // Keep audio preferences
-            const keysToRemove = [];
-            
-            for (let i = 0; i < localStorage.length; i++) {
-                const key = localStorage.key(i);
-                if (!keysToKeep.includes(key)) {
-                    keysToRemove.push(key);
-                }
-            }
-            
-            keysToRemove.forEach(key => localStorage.removeItem(key));
-            
             hideDeleteModal();
-            showNotification('Account deleted successfully', 'success');
-            
-            // Redirect to login/overview page after 2 seconds
-            setTimeout(() => {
-                window.location.href = 'overview.html';
-            }, 2000);
+            showNotification('Deleting an account needs real login. This is not available yet.', 'error');
         }
 
         // Close modal when clicking outside
@@ -928,11 +876,9 @@
                 localStorage.removeItem('loggedInUsername');
                 localStorage.removeItem('loggedInPassword');
                 
-                // The link will naturally redirect to overview.html
-                // No need to prevent default or manually redirect
+                // The link goes to the home page after clearing the session data.
             });
         }
-    </script>
     </script>
 </body>
 </html>

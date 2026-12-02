@@ -23,7 +23,7 @@ public static class GameRules
     public static readonly int[] DeckItemOptions = { 10, 15, 20 };
     public static readonly string[] DeckQuestionTypes =
     {
-        "multiple-choice", "true-false", "matching", "fill-blank",
+        "multiple-choice", "true-false", "matching",
         "fill-blank-code", "drag-drop-code"
     };
 

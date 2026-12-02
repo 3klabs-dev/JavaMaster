@@ -816,7 +816,7 @@
       <img class="reward-img" src="/icons/dissatisfaction.png" alt="thumbs down">
       <p class="reward-title">FAILED!</p>
       <p class="fail-msg" id="failMsg"></p>
-      <button class="reward-btn" id="failBtn">Go back to Decks</button>
+      <button class="reward-btn" id="failBtn">Try Again</button>
     </section>
   </main>
 
@@ -1743,6 +1743,12 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
       render();
     });
     $("rewardBtn").addEventListener("click", getReward);
+    $("failBtn").addEventListener("click", () => location.reload());   // fresh session, same deck
+    $("finishBtn").addEventListener("click", () => {
+      location.href = DECK_ID
+        ? "/pages/Deck overview.html?id=" + encodeURIComponent(DECK_ID)
+        : "/pages/Lobby.html";
+    });
     revealBtn.addEventListener("click", reveal);
     hintBtn.addEventListener("click", useHint);
     potionBtn.addEventListener("click", usePotion);
@@ -1769,19 +1775,23 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
       let saved = null;
       try {
         saved = await JM.completeDeck(deck.id, SESSION_ID);
-        REWARD.xp = saved.xpEarned;
-        REWARD.coins = saved.coinsEarned;
       } catch (e) {
+        // Do not show a reward that the server did not save. Let the player retry.
         console.error("Could not save the deck reward", e);
+        claimed = false;
+        b.disabled = false;
+        b.textContent = "Could not save. Try again";
+        b.title = e.message || "Could not save the deck reward.";
+        return;
       }
 
-      b.textContent = saved && saved.firstTime ? "Reward claimed" : "Finished";
+      REWARD.xp = saved.xpEarned;
+      REWARD.coins = saved.coinsEarned;
+      b.textContent = saved.firstTime ? "Reward claimed" : "Finished";
       b.classList.add("claimed");
-      if (saved) {
-        $("xpNum").textContent = REWARD.xp;
-        $("rewardCoins").textContent = "+" + REWARD.coins;
-        $("rewardXp").textContent = REWARD.xp + " XP";
-      }
+      $("xpNum").textContent = REWARD.xp;
+      $("rewardCoins").textContent = "+" + REWARD.coins;
+      $("rewardXp").textContent = REWARD.xp + " XP";
       setTimeout(() => { mode = "finish"; render(); }, 2300);   // set first, animation can't block it
       const r = b.getBoundingClientRect();
       coinBurst(r.left + r.width / 2, r.top + r.height / 2);
