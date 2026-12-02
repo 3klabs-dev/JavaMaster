@@ -224,6 +224,56 @@ public static class LessonContent
                 new { slots = new Dictionary<string, string> { ["1"] = "++" },
                       output = "6", correctMessage = "Exactly! ++a increases a before it is used, so it prints 6." },
                 "Compare the two forms in the paragraph. Which one uses the new value when it prints?")
+        }),
+
+        // ------------------------------------------------------------------- Test
+        new(7, "Test",
+            "This short test checks what you learned across the introduction. Read each question carefully and answer one step at a time.",
+            "You finished the introduction test. Keep practicing: the more code you write, the easier the next lesson will feel.",
+            new[]
+        {
+            new Q("intro-test.q1", QuestionType.MultipleChoice, "Test",
+                "Which line declares a whole number variable named <b>lives</b> and gives it the value <b>3</b>?",
+                new { options = new[] {
+                    new { id = "a", text = "int lives = 3;" },
+                    new { id = "b", text = "String lives = 3;" },
+                    new { id = "c", text = "boolean lives = 3;" },
+                    new { id = "d", text = "double lives = \"3\";" } } },
+                new { correctOptionId = "a", correctMessage = "Correct! int stores whole numbers." },
+                "The value 3 is a whole number. Which type is built for whole numbers?"),
+
+            new Q("intro-test.q2", QuestionType.FillBlank, "Test",
+                "Complete the line that stores the decimal <b>36.6</b> in a variable named <b>temperature</b>.\n\nType only the missing type.",
+                new { template = new[] { "{{blank}}", " temperature = 36.6;" } },
+                new { accepted = new[] { "double" }, caseSensitive = true,
+                      output = "36.6", correctMessage = "Yes! double stores decimal numbers." },
+                "The value has a decimal point. Which type did the data types lesson use for decimals?"),
+
+            new Q("intro-test.q3", QuestionType.ArrangeTokens, "Test",
+                "Put the pieces in order to declare an <b>int</b> named <b>lives</b> with the value <b>3</b>.",
+                new { tokens = new[] { "int", "lives", "=", "3", ";" },
+                      lines = new[] { new[] { "{{1}}", "{{2}}", "{{3}}", "{{4}}", "{{5}}" } } },
+                new { order = new[] { "int", "lives", "=", "3", ";" },
+                      output = "3", correctMessage = "Correct! That is a complete variable declaration." },
+                "Read it like a sentence: type, name, equals sign, value, semicolon."),
+
+            new Q("intro-test.q4", QuestionType.FillSlots, "Test",
+                "Store the text <b>Mia</b> in a <b>String</b> variable named <b>name</b>.\n\nFill in the type and the value.",
+                new { lines = new[] { new[] { "{{1}}", "name", "=", "{{2}}", ";" } },
+                      bank = new[] { "String", "int", "\"Mia\"", "Mia", "boolean", "true" } },
+                new { slots = new Dictionary<string, string> { ["1"] = "String", ["2"] = "\"Mia\"" },
+                      output = "Mia", correctMessage = "Perfect! String holds text, and the text goes in quotes." },
+                "Text needs the String type. The text itself goes inside quotation marks."),
+
+            new Q("intro-test.q5", QuestionType.MultipleChoice, "Test",
+                "Which value can be stored in a <b>boolean</b> variable?",
+                new { options = new[] {
+                    new { id = "a", text = "\"true\"" },
+                    new { id = "b", text = "true" },
+                    new { id = "c", text = "1" },
+                    new { id = "d", text = "'t'" } } },
+                new { correctOptionId = "b", correctMessage = "Correct! A boolean holds true or false without quotes." },
+                "A boolean is not text, so it does not use quotation marks. Which option is the bare Java value?"),
         })
     };
 
@@ -239,7 +289,9 @@ public static class LessonContent
 
         foreach (var lesson in Lessons)
         {
-            var node = nodes.FirstOrDefault(n => n.SortOrder == lesson.NodeOrder && n.NodeType == NodeType.Lesson);
+            // Lessons and the final test both use the standard lesson engine.
+            var node = nodes.FirstOrDefault(n => n.SortOrder == lesson.NodeOrder
+                && (n.NodeType == NodeType.Lesson || n.NodeType == NodeType.Test));
             if (node == null) continue;
 
             // The text of a lesson belongs to the database once it is there, so a

@@ -909,6 +909,14 @@
       }
       SESSION_ID = study.sessionId;
       deck = study.deck;
+
+      const rules = study.rules || {};
+      PASS_ACCURACY = Number(rules.passAccuracy) || PASS_ACCURACY;
+      REWARD.xp = Number(rules.xpReward) || REWARD.xp;
+      REWARD.coins = Number(rules.coinsReward) || REWARD.coins;
+      REFILL_COST = Number(rules.refillCost) || REFILL_COST;
+      MAX_HINTS_PER_Q = Number(rules.maxHintsPerQuestion) || MAX_HINTS_PER_Q;
+
       QUESTIONS = (study.questions || []).map(questionFromStudy).filter(Boolean);
       if (!QUESTIONS.length) {
         showDeckGate("This deck has no cards yet.");
@@ -977,12 +985,15 @@
     let states = [];
     const curQid = () => order[index];
     let mode = "quiz"; // quiz | summary | reward
+    // These fallbacks are replaced by the rules the server sends with the deck.
     const REWARD = { deck: "Deck", xp: 120, coins: 30 };
-    const PASS_ACCURACY = 60;  // % needed on first try to pass
-    const REFILL_COST = 3;
-    const MAX_HINTS_PER_Q = 2; // max hints per question     // potions per heart refill
+    let PASS_ACCURACY = 60;
+    let REFILL_COST = 3;
+    let MAX_HINTS_PER_Q = 2;
     const FAIL_MSG_HEARTS = "You ran out of hearts this time. Review the lesson, then try this deck again. Every mistake helps you learn!";
-    const FAIL_MSG_ACCURACY = "You need at least " + PASS_ACCURACY + "% accuracy to pass. Review the lesson and give this deck another go!";
+    function failMsgAccuracy() {
+      return "You need at least " + PASS_ACCURACY + "% accuracy to pass. Review the lesson and give this deck another go!";
+    }
     let outOfHearts = false;   // true if student chose "Go to your results" after losing all hearts
 
     // ---- els ----
@@ -1238,7 +1249,7 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
         $("rewardCoins").textContent = "+" + REWARD.coins;
         $("rewardXp").textContent = REWARD.xp + " XP";
       } else if (mode === "fail") {
-        $("failMsg").textContent = outOfHearts ? FAIL_MSG_HEARTS : FAIL_MSG_ACCURACY;
+        $("failMsg").textContent = outOfHearts ? FAIL_MSG_HEARTS : failMsgAccuracy();
       }
     }
 

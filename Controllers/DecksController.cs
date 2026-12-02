@@ -179,6 +179,14 @@ public class DecksController : ControllerBase
         {
             sessionId = session.Id,
             deck = DeckInfo(deck, user.Id, questions.Count),
+            rules = new
+            {
+                passAccuracy = GameRules.DeckPassAccuracy,
+                xpReward = GameRules.DeckCompletionXp,
+                coinsReward = GameRules.DeckCompletionCoins,
+                refillCost = GameRules.DeckRefillCost,
+                maxHintsPerQuestion = GameRules.DeckMaxHintsPerQuestion
+            },
             questions
         });
     }

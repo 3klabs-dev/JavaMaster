@@ -480,6 +480,9 @@ namespace JavaMaster.Api.Migrations
                     b.Property<bool>("NotifSoundOn")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("OnboardedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)

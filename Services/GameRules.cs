@@ -36,4 +36,6 @@ public static class GameRules
     public const int DeckPassAccuracy = 60;
     public const int DeckCompletionXp = 120;
     public const int DeckCompletionCoins = 30;
+    public const int DeckRefillCost = 3;
+    public const int DeckMaxHintsPerQuestion = 2;
 }

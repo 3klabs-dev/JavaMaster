@@ -85,4 +85,87 @@ Content-Type: application/json
 GET {{JavaMaster.Api_HostAddress}}/api/topics
 Accept: application/json
 
-###
+### Spend items from the inventory. code is HINT or HEAL_POTION.
+POST {{JavaMaster.Api_HostAddress}}/api/me/items/use
+Content-Type: application/json
+
+{
+  "code": "HINT",
+  "quantity": 1
+}
+
+### The player's own decks
+GET {{JavaMaster.Api_HostAddress}}/api/decks
+Accept: application/json
+
+### Create a deck. Cards use the deck builder's shapes.
+POST {{JavaMaster.Api_HostAddress}}/api/decks
+Content-Type: application/json
+
+{
+  "name": "Java Basics Review",
+  "description": "A short practice deck.",
+  "cover": 1,
+  "share": "private",
+  "cards": [
+    {
+      "id": 1,
+      "type": "multiple-choice",
+      "question": "Which keyword declares a constant?",
+      "options": ["var", "final", "static", "const"],
+      "correct": 1
+    }
+  ]
+}
+
+### One deck. Only the owner receives the cards.
+GET {{JavaMaster.Api_HostAddress}}/api/decks/1
+Accept: application/json
+
+### Find a public deck by its share code
+GET {{JavaMaster.Api_HostAddress}}/api/decks/code/ABC123
+Accept: application/json
+
+### Start a study session. The response has questions but never answer keys.
+GET {{JavaMaster.Api_HostAddress}}/api/decks/1/study
+Accept: application/json
+
+### Grade one card. Replace the sessionId with the one from the study response.
+POST {{JavaMaster.Api_HostAddress}}/api/decks/1/check
+Content-Type: application/json
+
+{
+  "sessionId": "00000000-0000-0000-0000-000000000000",
+  "cardIndex": 0,
+  "answer": { "selected": 1 }
+}
+
+### Reveal a card answer
+POST {{JavaMaster.Api_HostAddress}}/api/decks/1/reveal
+Content-Type: application/json
+
+{
+  "sessionId": "00000000-0000-0000-0000-000000000000",
+  "cardIndex": 0
+}
+
+### Ask for a hint. It names a wrong option, never the answer.
+POST {{JavaMaster.Api_HostAddress}}/api/decks/1/hint
+Content-Type: application/json
+
+{
+  "sessionId": "00000000-0000-0000-0000-000000000000",
+  "cardIndex": 0,
+  "exclude": [0]
+}
+
+### Finish a deck and collect its rewards
+POST {{JavaMaster.Api_HostAddress}}/api/decks/1/complete
+Content-Type: application/json
+
+{
+  "sessionId": "00000000-0000-0000-0000-000000000000"
+}
+
+### Delete a deck
+DELETE {{JavaMaster.Api_HostAddress}}/api/decks/1

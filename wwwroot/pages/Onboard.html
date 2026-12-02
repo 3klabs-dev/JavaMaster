@@ -920,11 +920,15 @@
         const outroSection = document.getElementById('outroSection');
         const outroMessage = document.getElementById('outroMessage');
 
-        // Check if user has already completed onboarding
-        if (localStorage.getItem('onboardingCompleted') === 'true') {
-            // User has already done onboarding, redirect to the learn path
-            window.location.href = '/pages/Learn.html';
-        }
+        // The account remembers onboarding, not the browser.
+        (async function redirectIfOnboarded() {
+            try {
+                const me = await JM.me();
+                if (me.onboarded) window.location.href = '/pages/Learn.html';
+            } catch (e) {
+                console.error('Could not check the onboarding state', e);
+            }
+        })();
 
         let selectedPurpose = null;
         let selectedReason = null;
@@ -1241,7 +1245,7 @@
                 // The profile belongs to the account, so it is saved on the
                 // server. An answer that was left blank is not sent, so it
                 // keeps whatever the account already had.
-                const profile = { fullName: userName };
+                const profile = { fullName: userName, onboarded: true };
                 if (yearLevel && course) {
                     profile.grade = `${yearLevel} year, ${course}`;
                 }
@@ -1257,8 +1261,8 @@
                     return;
                 }
 
-                // Mark onboarding as completed only after the server saved it
-                localStorage.setItem('onboardingCompleted', 'true');
+                // The server saved onboarded: true with the profile.
+                localStorage.removeItem('onboardingCompleted');
 
                 reasonSection.classList.add('hide');
 

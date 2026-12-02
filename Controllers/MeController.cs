@@ -63,6 +63,7 @@ public class MeController : ControllerBase
             grade = user.Grade,
             avatar = user.AvatarPath ?? DefaultAvatar,
             joinedDate = user.CreatedAt,
+            onboarded = user.OnboardedAt != null,
             bestStreak = user.LongestStreak,
             coins = user.Coins,
             totalXp = user.TotalXp,
@@ -85,7 +86,7 @@ public class MeController : ControllerBase
         });
     }
 
-    public record ProfileRequest(string? FullName, string? School, string? Grade, string? Avatar);
+    public record ProfileRequest(string? FullName, string? School, string? Grade, string? Avatar, bool? Onboarded);
     public record UseItemRequest(string? Code, int Quantity);
 
     // Items that can be spent from a page. Streak repairs have their own
@@ -178,6 +179,9 @@ public class MeController : ControllerBase
             }
         }
 
+        if (req.Onboarded == true)
+            user.OnboardedAt ??= DateTime.UtcNow;
+
         await _db.SaveChangesAsync();
 
         return Ok(new
@@ -185,7 +189,8 @@ public class MeController : ControllerBase
             fullName = user.FullName,
             school = user.School,
             grade = user.Grade,
-            avatar = user.AvatarPath ?? DefaultAvatar
+            avatar = user.AvatarPath ?? DefaultAvatar,
+            onboarded = user.OnboardedAt != null
         });
     }
 }

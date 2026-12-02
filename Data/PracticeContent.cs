@@ -20,11 +20,12 @@ public static class PracticeContent
         object AnswerKey,
         string Explanation);
 
-    public sealed record Practice(int NodeOrder, string NodeTitle, string OutroText, Q[] Questions);
+    public sealed record Practice(int NodeOrder, string NodeTitle, string IntroText, string OutroText, Q[] Questions);
 
     public static readonly Practice[] Practices =
     {
         new(4, "Java Basics 1",
+            "Practice what you learned about printing, variables and data types. Type the whole line for each task.",
             "You practiced printing output, declaring variables and choosing the right data types.\n\nNext up, learn how to calculate and compare values with operators and expressions.",
             new[]
         {
@@ -62,6 +63,47 @@ public static class PracticeContent
                 new { accepted = new[] { "double pi = 3.14;\nSystem.out.println(pi);", "double pi=3.14;\nSystem.out.println(pi);" }, caseSensitive = true,
                       output = "3.14", correctMessage = "Practice complete! Great job!" },
                 "Decimals need a different type than whole numbers, and Java type names are lowercase. Print pi on the next line.")
+        }),
+
+        new(6, "Java Basics 2",
+            "This practice focuses on operators: calculating, comparing and updating values. Read each task, then type the full Java line.",
+            "You practiced arithmetic, comparisons and shortcuts.\n\nNext, the test checks what you learned across the whole introduction.",
+            new[]
+        {
+            new Q("java-basics-2.q1",
+                "Write code that prints the result of <b>5 + 3</b> on the screen.",
+                new { template = new[] { "{{blank}}" }, tip = "Tip: put the expression inside println, not inside quotes." },
+                new { accepted = new[] { "System.out.println(5 + 3);", "System.out.println(5+3);" }, caseSensitive = true,
+                      output = "8", correctMessage = "Correct! Java calculates 5 + 3 first, then prints 8." },
+                "Use println, put the expression in the parentheses, and do not use quotation marks around a calculation."),
+
+            new Q("java-basics-2.q2",
+                "Create an <b>int</b> variable named <b>total</b> that stores the result of <b>10 + 5</b>.",
+                new { template = new[] { "{{blank}}" }, tip = "Tip: the expression goes on the right side of the equals sign." },
+                new { accepted = new[] { "int total = 10 + 5;", "int total=10+5;", "int total = 10+5;", "int total= 10 + 5;" }, caseSensitive = true,
+                      output = "15", correctMessage = "Correct! Java adds first, then stores 15 in total." },
+                "Start with int, the name total, =, then the calculation, and finish with ;."),
+
+            new Q("java-basics-2.q3",
+                "Create a <b>boolean</b> variable named <b>isBig</b> that stores whether <b>10 > 5</b>.",
+                new { template = new[] { "{{blank}}" }, tip = "Tip: a comparison produces true or false." },
+                new { accepted = new[] { "boolean isBig = 10 > 5;", "boolean isBig=10>5;", "boolean isBig = 10>5;", "boolean isBig= 10 > 5;" }, caseSensitive = true,
+                      output = "true", correctMessage = "Correct! 10 is greater than 5, so the comparison is true." },
+                "Use boolean, the name isBig, =, the comparison, and finish with ;. Do not put true in quotes."),
+
+            new Q("java-basics-2.q4",
+                "Create an <b>int</b> variable named <b>remainder</b> that stores the remainder of <b>10 % 3</b>.",
+                new { template = new[] { "{{blank}}" }, tip = "Tip: % gives the remainder after division." },
+                new { accepted = new[] { "int remainder = 10 % 3;", "int remainder=10%3;", "int remainder = 10%3;", "int remainder= 10 % 3;" }, caseSensitive = true,
+                      output = "1", correctMessage = "Correct! 10 divided by 3 leaves a remainder of 1." },
+                "The % operator gives the remainder. Put the calculation on the right side of =."),
+
+            new Q("java-basics-2.q5",
+                "Assume <b>int count = 5;</b> already exists. Write the line that adds <b>2</b> to count using the <b>+=</b> shortcut.",
+                new { template = new[] { "{{blank}}" }, tip = "Tip: count += 2 means count = count + 2." },
+                new { accepted = new[] { "count += 2;", "count+=2;" }, caseSensitive = true,
+                      output = "7", correctMessage = "Correct! count += 2 adds 2 and keeps the result in count." },
+                "Use the variable name, then the += shortcut, then 2, and finish with ;.")
         })
     };
 
@@ -77,6 +119,7 @@ public static class PracticeContent
             if (node == null) continue;
 
             // Text belongs to the database once it is there, so it is only written when empty.
+            if (string.IsNullOrEmpty(node.IntroText)) node.IntroText = practice.IntroText;
             if (string.IsNullOrEmpty(node.OutroText)) node.OutroText = practice.OutroText;
 
             var topic = await db.Topics.FirstOrDefaultAsync(t => t.Title == practice.NodeTitle);

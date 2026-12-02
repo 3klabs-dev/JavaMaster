@@ -172,13 +172,14 @@ A good build ends with `0 Warning(s)` and `0 Error(s)`.
 dotnet test tests/JavaMaster.Api.Tests/JavaMaster.Api.Tests.csproj
 ```
 
-The tests do not need SQL Server. They check the answer rules, rank boundaries,
-streak rules, and the shape of validation errors.
+The tests do not need SQL Server. They check the answer rules, deck study rules,
+rank boundaries, streak rules, the shape of validation errors, and the deck API
+access rules.
 
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 36, Skipped: 0, Total: 36
+Passed! - Failed: 0, Passed: 47, Skipped: 0, Total: 47
 ```
 
 ### Automatic checks on GitHub
@@ -243,6 +244,7 @@ copy in the browser.
 | Progress | XP, coins, streak, rank | `GET /api/me` |
 | Profile | name, school, grade, avatar, XP, streak, rank, badges, joined date, best streak | `GET /api/me` |
 | Home, Shop | coins, inventory | `GET /api/me`, `GET /api/shop` |
+| Deck Study | deck, cards, and item counts | `GET /api/decks/{id}/study`, `GET /api/me` |
 | Onboarding | writes the name, school, and grade | `PATCH /api/me/profile` |
 
 Finishing a lesson posts to `POST /api/learn/nodes/{id}/complete`. The server
@@ -273,7 +275,8 @@ be changed on its own:
 The server only accepts an avatar the app ships with, so a bad path can never end
 up in the navbar of every page.
 
-The onboarding page saves the same three fields the same way.
+The onboarding page saves the same three fields and marks the account as
+onboarded on the server.
 
 ---
 
@@ -452,6 +455,19 @@ Whitespace around a typed answer is ignored, so `"  double  "` is the same as
 |---|---|---|
 | GET | `/api/me` | the player: coins, XP, rank, streak, inventory, profile |
 | PATCH | `/api/me/profile` | save the name, school, grade, or avatar |
+| POST | `/api/me/items/use` | spend a hint or heal potion |
+| GET | `/api/decks` | the player's own decks |
+| GET | `/api/decks/{id}` | one deck; only the owner gets its cards |
+| POST | `/api/decks` | create a deck |
+| PATCH | `/api/decks/{id}` | save deck details or cards |
+| DELETE | `/api/decks/{id}` | delete a deck |
+| PATCH | `/api/decks/{id}/share` | make a deck public or private |
+| GET | `/api/decks/code/{code}` | find a public deck by its share code |
+| GET | `/api/decks/{id}/study` | start a study session |
+| POST | `/api/decks/{id}/check` | grade one card |
+| POST | `/api/decks/{id}/reveal` | reveal a card answer |
+| POST | `/api/decks/{id}/hint` | name one wrong option |
+| POST | `/api/decks/{id}/complete` | finish a deck and collect its rewards |
 | GET | `/api/learn/path` | every node with its state: Completed, Unlocked, or Locked |
 | GET | `/api/learn/nodes/{id}` | one node and its questions |
 | POST | `/api/learn/questions/{id}/check` | grade an answer |
@@ -479,8 +495,9 @@ for the main endpoints.
 ```text
 Controllers/          the API endpoints
   DailyController.cs      daily challenge
+  DecksController.cs      deck sharing and study sessions
   LearnController.cs      the learn path, questions, and rewards
-  MeController.cs         the signed-in player
+  MeController.cs         the signed-in player and item use
   ShopController.cs       buying items
   StreakController.cs     repairing a broken streak
   TopicsController.cs     topics
@@ -493,6 +510,8 @@ Services/             shared rules
   AnswerChecker.cs        grades an answer against the stored key
   ApiValidation.cs        makes bad requests use the same error shape
   CurrentUserService.cs   who the caller is (temporary Test Student)
+  DataRetention.cs        removes abandoned deck study sessions
+  DeckStudy.cs            reads deck cards and grades deck answers
   GameRules.cs            shared constants
   RankCalculator.cs       XP to rank
   StartingKit.cs          the items a new player starts with
@@ -501,12 +520,15 @@ Services/             shared rules
 
 wwwroot/              the whole frontend, no build step
   css/                    styles
-  js/lesson.js            the lesson engine
   js/api.js               small fetch wrapper for the API
+  js/coin-burst.js        shared reward coin animation
+  js/lesson.js            the lesson engine
+  js/profile-dropdown.js  shared navbar dropdown and logout
+  js/share-deck.js        share and join deck windows
   lesson/                 one page per lesson
-  pages/                  the rest of the screens
+  pages/                  the rest of the screens, including deck building and study
 
-tests/                automated backend tests
+tests/                unit tests and API integration tests
 .github/workflows/    GitHub Actions CI
 Program.cs            app startup, database setup, error handling
 ```
@@ -561,12 +583,10 @@ dotnet run --project JavaMaster.Api.csproj --launch-profile http -- --urls http:
 
 - **No real login.** Every request is Test Student. The Log in and Sign up pages
   are placeholders.
-- **Three lessons have no questions yet** — `Java Basics 1`, `Java Basics 2`, and
-  `Test`. They are placeholders: they are reported as locked and do not block the
-  lessons behind them.
-- **Some screens are not built yet** and their links lead nowhere:
-  `Study.html`, `Modules.html`, `My level.html`, `overview.html`,
-  `Practice 1.html`, `Practice 2.html`, `Test 1.html`, `View course.html`,
-  `Multiplayer.html`, `Overview.html`.
+- **The Learn page still uses a fixed layout.** The API owns the path, but
+  `Learn.html` has seven hardcoded nodes. Adding a new lesson in the database
+  will not show it until the page is made data-driven.
+- **Join Quiz / multiplayer is still a prototype.** It accepts a code but does
+  not connect to a live game yet.
 - **Some settings are still browser-only** — sound preferences and the
   "repair notified today" flag.
