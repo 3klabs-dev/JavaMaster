@@ -10,107 +10,169 @@
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     
     <style>
-        /* Main Content Styles */
-        .main-content {
-            margin-left: 280px;
-            margin-top: 80px;
-            padding: 40px 60px;
-            min-height: calc(100vh - 80px);
+        .notifications-header,
+        .notifications-container {
+            width: 100%;
+            max-width: 980px;
+            margin-left: auto;
+            margin-right: auto;
         }
 
         .notifications-header {
-            margin-bottom: 30px;
+            margin-bottom: 28px;
             display: flex;
             justify-content: space-between;
-            align-items: center;
+            align-items: flex-end;
+            gap: 24px;
         }
 
-        .notifications-header h1 {
-            font-size: 36px;
+        .notifications-title h1 {
+            font-size: clamp(32px, 3.2vw, 46px);
             font-weight: 700;
-            color: #ffffff;
+            letter-spacing: -0.03em;
+            color: #f3e6d8;
             margin: 0;
+            line-height: 1.05;
+        }
+
+        .notifications-title p {
+            margin: 10px 0 0;
+            color: rgba(243, 230, 216, 0.62);
+            font-size: 16px;
+            line-height: 1.4;
+        }
+
+        .title-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .unread-pill {
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: #5a2e1b;
+            border: 1px solid #8a421d;
+            color: #f0b429;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .unread-pill[hidden] {
+            display: none;
         }
 
         .clear-all-btn {
-            background: rgba(255, 255, 255, 0.1);
-            color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            padding: 10px 20px;
-            border-radius: 8px;
+            flex: none;
+            background: #2b2320;
+            color: #f3e6d8;
+            border: 1px solid #6b4a32;
+            padding: 11px 22px;
+            border-radius: 999px;
             cursor: pointer;
             font-family: 'Bricolage Grotesque', sans-serif;
             font-size: 14px;
-            font-weight: 500;
-            transition: all 0.3s;
+            font-weight: 600;
+            transition: background 0.2s, border-color 0.2s, transform 0.2s;
         }
 
-        .clear-all-btn:hover {
-            background: rgba(255, 255, 255, 0.2);
+        .clear-all-btn:hover:not(:disabled) {
+            background: #3a2f29;
+            border-color: #9a6a45;
+            transform: translateY(-1px);
+        }
+
+        .clear-all-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
         }
 
         .notifications-container {
-            max-width: 900px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
         }
 
         .notification-card {
-            background: linear-gradient(135deg, #f5f0f8 0%, #ebe4f0 100%);
-            border-radius: 16px;
-            padding: 24px 28px;
-            margin-bottom: 16px;
+            background: linear-gradient(135deg, #f7eadc 0%, #efdcc8 100%);
+            border: 1px solid #d6b28c;
+            border-radius: 20px;
+            padding: 20px 24px;
             display: flex;
             align-items: center;
-            gap: 20px;
+            gap: 18px;
             transition: transform 0.2s, box-shadow 0.2s;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.16);
             position: relative;
         }
 
         .notification-card:hover {
             transform: translateY(-2px);
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        .notification-card.unread {
+            border-left: 5px solid #e0700f;
         }
 
         .notification-card.unread::before {
             content: '';
             position: absolute;
-            left: 12px;
-            top: 50%;
-            transform: translateY(-50%);
+            right: 20px;
+            top: 20px;
             width: 8px;
             height: 8px;
-            background: #ff4444;
+            background: #e0700f;
             border-radius: 50%;
         }
 
         .notification-icon {
-            width: 60px;
-            height: 60px;
+            width: 54px;
+            height: 54px;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 32px;
+            font-size: 28px;
             flex-shrink: 0;
-            background: rgba(255, 255, 255, 0.6);
+            background: #fff7ed;
+            border: 1px solid #e5c7a8;
         }
 
         .notification-content {
             flex: 1;
+            min-width: 0;
         }
 
         .notification-content p {
             margin: 0;
-            font-size: 18px;
-            font-weight: 500;
-            color: #554c4c;
-            line-height: 1.5;
+            font-size: 17px;
+            font-weight: 600;
+            color: #3b2a24;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
         }
 
         .notification-time {
-            font-size: 14px;
-            color: #8b7a99;
+            font-size: 13px;
+            color: #8b6a52;
             margin-top: 6px;
+        }
+
+        .notification-type {
+            display: inline-block;
+            margin-top: 9px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #e8d4bf;
+            color: #6b4a32;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
         }
         
         .notification-card:active {
@@ -118,25 +180,61 @@
         }
 
         .empty-state {
+            max-width: 720px;
+            margin: 48px auto 0;
+            padding: 56px 28px;
+            border: 1px solid #4a3c34;
+            border-radius: 26px;
+            background: linear-gradient(180deg, rgba(43, 35, 32, 0.9), rgba(32, 26, 23, 0.9));
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.24);
             text-align: center;
-            padding: 60px 20px;
-            color: #ffffff;
+            color: #f3e6d8;
         }
 
         .empty-state-icon {
-            font-size: 64px;
-            margin-bottom: 16px;
+            width: 88px;
+            height: 88px;
+            margin: 0 auto 20px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: radial-gradient(circle at 50% 35%, #4a3323, #2b2320);
+            border: 1px solid #6b4a32;
+            box-shadow: inset 0 0 0 6px rgba(224, 112, 15, 0.08);
+            font-size: 42px;
         }
 
         .empty-state h2 {
-            font-size: 24px;
-            font-weight: 600;
-            margin-bottom: 8px;
+            font-size: 26px;
+            font-weight: 700;
+            margin: 0 0 10px;
         }
 
         .empty-state p {
+            max-width: 420px;
+            margin: 0 auto;
             font-size: 16px;
-            color: rgba(255, 255, 255, 0.7);
+            line-height: 1.5;
+            color: rgba(243, 230, 216, 0.62);
+        }
+
+        .empty-state a {
+            display: inline-block;
+            margin-top: 24px;
+            padding: 11px 24px;
+            border-radius: 999px;
+            background: #c8662d;
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 4px 0 #8a421d;
+            transition: background 0.2s, transform 0.2s;
+        }
+
+        .empty-state a:hover {
+            background: #d8733a;
+            transform: translateY(-1px);
         }
 
         /* Notification Badge Styles */
@@ -170,31 +268,29 @@
         }
 
         /* Responsive Design */
-        @media (max-width: 1024px) {
-            .main-content {
-                margin-left: 0;
-                padding: 20px 30px;
-            }
-        }
-
         @media (max-width: 768px) {
-            .main-content {
-                padding: 20px;
-            }
-
             .notifications-header {
                 flex-direction: column;
-                align-items: flex-start;
+                align-items: stretch;
                 gap: 16px;
             }
 
             .notifications-header h1 {
-                font-size: 28px;
+                font-size: 30px;
+            }
+
+            .notifications-title p {
+                font-size: 14px;
+            }
+
+            .clear-all-btn {
+                width: 100%;
             }
 
             .notification-card {
-                padding: 20px;
-                gap: 16px;
+                padding: 18px;
+                gap: 14px;
+                align-items: flex-start;
             }
 
             .notification-icon {
@@ -350,7 +446,13 @@
     <!-- Main Content Area For NOTIFICATIONS -->
     <main class="main-content">
         <div class="notifications-header">
-            <h1>Notifications</h1>
+            <div class="notifications-title">
+                <div class="title-row">
+                    <h1>Notifications</h1>
+                    <span class="unread-pill" id="unreadPill" hidden></span>
+                </div>
+                <p>Updates about your lessons, rewards, and streaks.</p>
+            </div>
             <button class="clear-all-btn" id="clearAllBtn">Clear All</button>
         </div>
 
@@ -382,16 +484,31 @@
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
 
+        const TYPE_NAMES = {
+            lesson: 'Lesson', daily: 'Daily challenge', shop: 'Shop',
+            deck: 'Deck', rank: 'Rank', streak: 'Streak',
+            repair: 'Streak', general: 'Update'
+        };
+
         async function loadNotifications() {
             const container = document.getElementById('notificationsContainer');
+            const clearBtn = document.getElementById('clearAllBtn');
+            const unreadPill = document.getElementById('unreadPill');
             try {
                 const notifications = await NotificationManager.getAll();
+                const unread = notifications.filter(n => !n.read).length;
+
+                unreadPill.hidden = unread === 0;
+                unreadPill.textContent = unread + ' new';
+                clearBtn.disabled = notifications.length === 0;
+
                 if (notifications.length === 0) {
                     container.innerHTML = `
                         <div class="empty-state">
                             <div class="empty-state-icon">🔔</div>
-                            <h2>No notifications yet</h2>
-                            <p>When you have new notifications, they'll appear here</p>
+                            <h2>All caught up</h2>
+                            <p>No new updates right now. New lesson rewards, shop purchases, and streak news will appear here.</p>
+                            <a href="Learn.html">Back to Learn</a>
                         </div>
                     `;
                     return;
@@ -403,11 +520,14 @@
                         <div class="notification-content">
                             <p>${esc(notif.message)}</p>
                             <div class="notification-time">${NotificationManager.formatTime(notif.timestamp)}</div>
+                            <span class="notification-type">${esc(TYPE_NAMES[notif.type] || 'Update')}</span>
                         </div>
                     </div>
                 `).join('');
             } catch (e) {
                 console.error('Could not load notifications', e);
+                unreadPill.hidden = true;
+                clearBtn.disabled = true;
                 container.innerHTML = '<div class="empty-state"><h2>Could not load notifications</h2><p>Try again in a moment.</p></div>';
             }
         }
