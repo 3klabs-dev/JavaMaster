@@ -5,55 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Java Master - Home</title>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+    <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Home-style.css">
 </head>
 <body>
     <!-- Sidebar Navigation -->
-    <nav class="sidebar">
-        <!-- Logo -->
-        <div class="logo-section">
-            <img src="/logo/horizontal-logo-javamaster.png" alt="Java Master logo" class="logo">
-        </div>
-
-        <!-- Navigation Links -->
-        <div class="nav-sections">
-            <!-- ACTIVE: this is the Home page, so only Home has "active" -->
-            <a href="Home.html" class="nav-item active">
-                <img src="/icons/home.png" alt="Home">
-                Home
-            </a>
-
-            <a href="Learn.html" class="nav-item">
-                <img src="/icons/toga cap.png" alt="Learn">
-                Learn
-            </a>
-
-            <a href="Progress.html" class="nav-item">
-                <img src="/icons/coffee.png" alt="Progress">
-                Progress
-            </a>
-
-            <a href="Profile.html" class="nav-item">
-                <img src="/icons/profile.png" alt="Profile">
-                Profile
-            </a>
-
-            <a href="Lobby.html" class="nav-item">
-                <img src="/icons/lobby.png" alt="Lobby">
-                Lobby
-            </a>
-        </div>
-
-        <!-- Study Button -->
-        <div class="action-buttons">
-            <a href="Study.html" class="action-btn study-button">
-                <img src="/icons/game console.png" alt="Study">
-                Study
-            </a>
-        </div>
-    </nav>
+    <nav class="sidebar" data-nav="main" data-active="home"></nav>
+<script src="/js/sidebar.js"></script>
 
     <!-- Top Bar (no visible bar: just the bell and profile floating on the page) -->
     <div class="top-navbar">
@@ -100,7 +59,7 @@
         <h1 class="page-title">Home</h1>
 
         <!-- Greeting: model + speech bubble -->
-        <img class="model" src="/model/James Gosling crossed arms.png" alt="James Gosling crossed arms">
+        <img class="model" src="/model/James Gosling crossed arms.webp" alt="James Gosling crossed arms">
         <div class="speech-bubble" id="speechBubble">
             <!-- outline + tail: drawn automatically by the script below -->
             <svg class="speech-bubble-shape" id="bubbleShape" aria-hidden="true"><path id="bubblePath"></path></svg>
@@ -200,8 +159,12 @@
         var TYPING_SPEED = 40;    // ms per letter (lower = faster)
         var typingTimer = null;
 
+        // The name in the greeting comes from the server, like the rest of the
+        // player data. It is filled in once the player has been read.
+        var playerName = 'User01';
+
         function setGreeting(message) {
-            var name = localStorage.getItem('loggedInUsername') || 'User01';
+            var name = playerName;
             var text = message.replace('{user}', '@' + name);
             var el = document.getElementById('greetingText');
 
@@ -273,12 +236,11 @@
             svg.setAttribute('viewBox', [-12 * k, 0, w + 12 * k, h + 9 * k].join(' '));
         }
 
-        // Pick today's greeting, then keep the bubble fitted if the text, fonts or window size change
-        setGreeting(greetings[new Date().getDay()]);
+        // Keep the bubble fitted if the text, fonts or window size change
         new ResizeObserver(drawBubble).observe(document.getElementById('speechBubble'));
         if (document.fonts) document.fonts.ready.then(drawBubble);
 
-        
+
         // Player numbers come from the server: coins, power-ups, and Learn progress
         async function loadHome() {
             try {
@@ -287,9 +249,16 @@
                 document.getElementById('hpCount').textContent = me.inventory.HEAL_POTION ?? 0;
                 document.getElementById('hintCount').textContent = me.inventory.HINT ?? 0;
                 document.getElementById('streakCount').textContent = me.inventory.STREAK_REPAIR ?? 0;
-                NotificationManager.notifyStreakRepair(me);
+
+                // The greeting uses the name from the account, so it waits for
+                // the player to be read before it is typed out.
+                playerName = me.fullName || 'User01';
+                setGreeting(greetings[new Date().getDay()]);
             } catch (e) {
                 console.error('Could not load player data', e);
+                // The server could not be reached, so the greeting keeps the
+                // default name.
+                setGreeting(greetings[new Date().getDay()]);
             }
 
             try {

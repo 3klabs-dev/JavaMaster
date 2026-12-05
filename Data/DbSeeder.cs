@@ -42,13 +42,16 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
 
-        // 3. Starting items for any user who has none yet (covers the existing test user)
+        // 3. Create the temporary test player before requests can race to create it.
+        await new CurrentUserService(db).GetAsync();
+
+        // 4. Starting items for any user who has none yet (covers existing users)
         var usersWithoutKit = await db.Users
             .Where(u => !db.UserInventory.Any(i => i.UserId == u.Id)).ToListAsync();
         foreach (var u in usersWithoutKit)
             await StartingKit.GiveAsync(db, u);
 
-        // 4. Daily challenge pool
+        // 5. Daily challenge pool
         //    Insert only. The code puts these in the database once and then leaves
         //    them alone, so a professor can edit or retire a daily question without
         //    the next start putting the old wording back.
@@ -104,7 +107,7 @@ public static class DbSeeder
         }
         await db.SaveChangesAsync();
 
-        // 5. Learn path (runs once)
+        // 6. Learn path (runs once)
         if (await db.LearnSections.AnyAsync()) return;
 
         async Task<Topic> GetTopic(string title)
@@ -136,8 +139,8 @@ public static class DbSeeder
 
         // Hello World: rewards match your prototype (120 XP, +30 coins)
         var hello = Node("Hello World", "Your journey starts here.", NodeType.Lesson, 1, tHello, 120, 30);
-        hello.IntroText = "Welcome to the first chapter of the Java course! \n\nJava is a popular programming language designed by James Gosling to be \"written once, run anywhere\" with a Java Virtual Machine (JVM).";
-        hello.OutroText = "Now that you can print a line of text, move on to the next lesson to start giving your code a place to keep its values.";
+        hello.IntroText = "Welcome to your first Java lesson! 🚀\n\nA program can talk to the player by printing text on the screen. In this lesson you will print your very first line, one small step at a time. No prior experience needed.";
+        hello.OutroText = "You can now make Java print text on the screen. Next, you'll learn how a program remembers values by giving them names.";
 
         intro.Nodes.Add(hello);
         // The other nodes have no questions yet. Their rewards are placeholders.

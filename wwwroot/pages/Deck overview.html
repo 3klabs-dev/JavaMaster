@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Java Master - Deck Overview</title>
-    <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+    <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- ===== COPY #1: the navbar stylesheet ===== -->
@@ -14,8 +14,8 @@
     <style>
         .ov {
             width: min(945px, 100%);
-            margin: -15px auto 0;
-            padding: 0 0 60px;
+            margin: 0 auto;
+            padding: 70px 0 60px;
             font-family: 'Bricolage Grotesque', sans-serif;
             color: #f3e6d8;
         }
@@ -115,6 +115,21 @@
             gap: 16px;
             margin: 42px 0 0 34px;
         }
+
+        .ov-note {
+            max-width: 620px;
+            margin: 42px 0 0 34px;
+            padding: 22px 26px;
+            border: 1px solid #7a5530;
+            border-radius: 22px;
+            background: #2b2320;
+            color: #d9cdc2;
+            font-size: 18px;
+            line-height: 1.5;
+        }
+
+        .ov-actions [hidden],
+        .ov-cards[hidden] { display: none; }
 
         .q-card {
             overflow: hidden;
@@ -259,48 +274,8 @@
          (To highlight Lobby, add the word  active  to the Lobby link: class="nav-item active") ===== -->
 
     <!-- Sidebar Navigation -->
-    <nav class="sidebar">
-        <!-- Logo -->
-        <div class="logo-section">
-            <img src="/logo/horizontal-logo-javamaster.png" alt="Java Master logo" class="logo">
-        </div>
-
-        <!-- Navigation Links -->
-        <div class="nav-sections">
-            <a href="Home.html" class="nav-item">
-                <img src="/icons/home.png" alt="Home">
-                Home
-            </a>
-
-            <a href="Learn.html" class="nav-item">
-                <img src="/icons/toga cap.png" alt="Learn">
-                Learn
-            </a>
-
-            <a href="Progress.html" class="nav-item">
-                <img src="/icons/coffee.png" alt="Progress">
-                Progress
-            </a>
-
-            <a href="Profile.html" class="nav-item">
-                <img src="/icons/profile.png" alt="Profile">
-                Profile
-            </a>
-
-            <a href="Lobby.html" class="nav-item">
-                <img src="/icons/lobby.png" alt="Lobby">
-                Lobby
-            </a>
-        </div>
-
-        <!-- Study Button -->
-        <div class="action-buttons">
-            <a href="Study.html" class="action-btn study-button">
-                <img src="/icons/game console.png" alt="Study">
-                Study
-            </a>
-        </div>
-    </nav>
+    <nav class="sidebar" data-nav="main" data-active="overview"></nav>
+<script src="/js/sidebar.js"></script>
 
     <!-- Top Bar (no visible bar: just the bell and profile floating on the page) -->
     <div class="top-navbar">
@@ -325,7 +300,7 @@
                     <img src="/icons/faq_icon.png" alt="faq icon">
                     FAQ
                 </a>
-                <a href="overview.html" class="dropdown-item logout" id="logoutBtn">
+                <a href="/" class="dropdown-item logout" id="logoutBtn">
                     <img src="/icons/logout_icon.png" alt="logout icon">
                     Log out
                 </a>
@@ -349,7 +324,7 @@
                         <div class="ov-tags" id="ovTags"></div>
                     </div>
 
-                    <!-- Share, Edit and Study deck do nothing yet -->
+                    <!-- Share and Edit are only for the owner; anyone can study a public deck. -->
                     <div class="ov-actions">
                         <button type="button" class="ov-btn ov-icon-btn" id="ovShare" aria-label="Share deck">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"/></svg>
@@ -358,7 +333,7 @@
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3"/></svg>
                             Edit
                         </button>
-                        <button type="button" class="ov-btn">
+                        <button type="button" class="ov-btn" id="ovStudy">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/></svg>
                             Study deck
                         </button>
@@ -366,6 +341,10 @@
                 </div>
 
                 <div class="ov-cards" id="ovCards"></div>
+                <p class="ov-note" id="ovNote" hidden>
+                    This is a shared deck. Choose <b>Study deck</b> to play it.
+                    The answers stay on the server until you answer each card.
+                </p>
             </section>
 
             <section class="ov-empty" id="ovEmpty" hidden>
@@ -378,47 +357,29 @@
 
 
     <!-- ===== COPY #3: NAVBAR SCRIPTS (dropdown, logout, notification badge) ===== -->
+    <script src="/js/api.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/profile-dropdown.js"></script>
-    <script src="/js/api.js"></script>
+    <script src="/js/deck-utils.js"></script>
     <script src="/js/share-deck.js"></script>
+    <script src="/js/study-modal.js"></script>
 
     <!-- ===== Deck overview script ===== -->
     <script>
     (function () {
-
-        const COVER_ALTS = [
-            'Pixel art picnic scene by a river with a white rabbit at a wooden table',
-            'Pixel art seaside view at sunset with a lighthouse and a park bench',
-            'Pixel art cozy room with cats and a vintage television playing a cake video',
-            'Pixel art storefront of a charming bakery called Evening Cakery',
-            'Pixel art snowy winter landscape with pine trees and a mushroom house',
-            'Pixel art cozy bedroom overlooking a glowing city at night'
-        ];
-        const TYPE_LABELS = {
-            'multiple-choice': 'Multiple Choice',
-            'true-false': 'True or False',
-            'matching': 'Matching Type',
-            'fill-blank-code': 'Fill in the Blanks Code',
-            'drag-drop-code': 'Drag and Drop Code'
-        };
+        const { COVER_ALTS, TYPE_LABELS, el } = window.JMDeck;
 
         const $ = id => document.getElementById(id);
 
-        function el(tag, cls, text) {
-            const node = document.createElement(tag);
-            if (cls) node.className = cls;
-            if (text !== undefined) node.textContent = text;   // text only, so nothing typed by a player can run as code
-            return node;
-        }
-
-        // The deck is chosen by the id in the address, for example  Deck overview.html?id=d1700000000000
+        // The deck is chosen by the id in the address, for example  Deck overview.html?id=12
         async function loadDeck() {
             try {
                 const id = new URLSearchParams(location.search).get('id');
-                if (!/^\d+$/.test(id || '')) return null;
-                const deck = await JM.deck(id);
-                return deck && Array.isArray(deck.cards) && deck.cards.length ? deck : null;
+                if (!id) return null;
+                const deck = await api('/decks/' + encodeURIComponent(id));
+                return deck && (deck.isOwner
+                    ? (Array.isArray(deck.cards) && deck.cards.length > 0)
+                    : true) ? deck : null;
             } catch (e) {
                 return null;
             }
@@ -473,14 +434,21 @@
             return card;
         }
 
-    async function render() {
+        async function render() {
             const deck = await loadDeck();
             $('ovDeck').hidden = !deck;
             $('ovEmpty').hidden = !!deck;
             if (!deck) return;     
+            $('ovShare').hidden = !deck.isOwner;
+            $('ovEdit').hidden = !deck.isOwner;
+            $('ovCards').hidden = !deck.isOwner;
+            $('ovNote').hidden = !!deck.isOwner;
             $('ovShare').addEventListener('click', () => JMShare.open(deck.id, $('ovShare')));
             $('ovEdit').addEventListener('click', () => {
                 location.href = '/pages/Building-deck.html?id=' + encodeURIComponent(deck.id);
+            });
+            $('ovStudy').addEventListener('click', () => {
+                location.href = '/pages/Study-deck.html?id=' + encodeURIComponent(deck.id);
             });
 
             document.title = 'Java Master - ' + deck.name;
@@ -489,11 +457,11 @@
             $('ovCover').alt = COVER_ALTS[deck.cover - 1] || 'Deck cover';
 
             const tags = $('ovTags');
-            tags.appendChild(el('span', 'ov-chip', deck.cards.length + (deck.cards.length === 1 ? ' Card' : ' Cards')));
+            tags.appendChild(el('span', 'ov-chip', deck.items + (deck.items === 1 ? ' Card' : ' Cards')));
             (deck.types || []).forEach(t => tags.appendChild(el('span', 'ov-chip', TYPE_LABELS[t] || t)));
 
             const list = $('ovCards');
-            deck.cards.forEach(c => list.appendChild(renderCard(c)));
+            if (deck.isOwner) deck.cards.forEach(c => list.appendChild(renderCard(c)));
         }
 
         render();

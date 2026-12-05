@@ -3,6 +3,7 @@ using JavaMaster.Api.Data;
 using JavaMaster.Api.Entities;
 using JavaMaster.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace JavaMaster.Api.Controllers;
@@ -56,7 +57,10 @@ public class DailyController : ControllerBase
         if (req.Answer.ValueKind == JsonValueKind.Undefined)
             return BadRequest(new { error = "Missing answer." });
 
-        var user = await _me.GetAsync();
+        // The daily reward changes coins and XP, so it uses the same per-player
+        // lock as a purchase or a lesson completion.
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        var user = await UserRowLock.AcquireAsync(_db, _me);
         var today = StreakService.Today();
 
         if (await _db.UserDailyChallenges.AnyAsync(d => d.UserId == user.Id && d.Date == today))
@@ -75,6 +79,7 @@ public class DailyController : ControllerBase
         if (!correct)
         {
             await _db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Ok(new { correct = false, message = q.Explanation });
         }
 
@@ -93,13 +98,33 @@ public class DailyController : ControllerBase
             UserId = user.Id, Date = today, QuestionId = q.Id
         });
 
-        try { await _db.SaveChangesAsync(); }
-        catch (DbUpdateException)   // a double click or a second tab got there first
+        var rankAfter = RankCalculator.For(user.TotalXp, ranks);
+        NotificationService.Add(
+            _db, user.Id,
+            $"Daily challenge complete. +{GameRules.DailyXp} XP, +{GameRules.DailyCoins} coins.",
+            "🎯", "daily");
+        if (streakBonus > 0)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You reached a {user.CurrentStreak}-day streak. +{streakBonus} coins.",
+                "🔥", "streak");
+        if (rankAfter.Name != rankBefore.Name)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You reached the {rankAfter.Name} rank!",
+                "⭐", "rank");
+
+        try
         {
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        catch (DbUpdateException ex) when (IsDuplicateDailyChallenge(ex))
+        {
+            // A double click or a second tab got there first.
             return Conflict(new { error = "Challenge already completed today." });
         }
 
-        var rankAfter = RankCalculator.For(user.TotalXp, ranks);
         var key = JsonSerializer.Deserialize<JsonElement>(q.AnswerKey);
         var praise = key.TryGetProperty("correctMessage", out var m) ? m.GetString() : "Great job!";
 
@@ -116,4 +141,16 @@ public class DailyController : ControllerBase
             }
         });
     }
+
+    // A duplicate primary key on UserDailyChallenges is the only expected
+    // failure here: two tabs finished the same challenge at the same time.
+    // Any other database error is a real problem and must reach the global
+    // error handler instead of being reported as "already completed".
+    //
+    // SQL Server numbers: 2601 = duplicate key in a unique index,
+    //                     2627 = duplicate key that violates a constraint.
+    private static bool IsDuplicateDailyChallenge(DbUpdateException ex) =>
+        ex.Entries.Any(e => e.Entity is UserDailyChallenge) &&
+        ex.GetBaseException() is SqlException sql &&
+        sql.Number is 2601 or 2627;
 }

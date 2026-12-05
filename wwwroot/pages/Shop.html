@@ -5,32 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Java Master - Shop</title>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+    <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Shop-style.css">
 </head>
 <body>
     <!-- Sidebar Navigation -->
-    <nav class="sidebar">
-        <div class="logo-section">
-            <img src="/logo/horizontal-logo-javamaster.png" alt="Java Master logo" class="logo">
-        </div>
-
-        <div class="nav-sections">
-            <a href="Home.html" class="nav-item"><img src="/icons/home.png" alt="Home">Home</a>
-            <a href="Learn.html" class="nav-item"><img src="/icons/toga cap.png" alt="Learn">Learn</a>
-            <a href="Progress.html" class="nav-item"><img src="/icons/coffee.png" alt="Progress">Progress</a>
-            <a href="Profile.html" class="nav-item"><img src="/icons/profile.png" alt="Profile">Profile</a>
-            <a href="Lobby.html" class="nav-item"><img src="/icons/lobby.png" alt="Lobby">Lobby</a>
-        </div>
-
-        <div class="action-buttons">
-            <a href="Study.html" class="action-btn study-button">
-                <img src="/icons/game console.png" alt="Study">
-                Study
-            </a>
-        </div>
-    </nav>
+    <nav class="sidebar" data-nav="main" data-active="shop"></nav>
+<script src="/js/sidebar.js"></script>
 
     <!-- Top Bar -->
     <div class="top-navbar">
@@ -48,7 +30,7 @@
             <div class="dropdown-menu" id="dropdownMenu">
                 <a href="Profile.html" class="dropdown-item"><img src="/icons/profile.png" alt="profile icon">Profile</a>
                 <a href="FAQ.html" class="dropdown-item"><img src="/icons/faq_icon.png" alt="faq icon">FAQ</a>
-                <a href="About.html" class="dropdown-item logout" id="logoutBtn"><img src="/icons/logout_icon.png" alt="logout icon">Log out</a>
+                <a href="/" class="dropdown-item logout" id="logoutBtn"><img src="/icons/logout_icon.png" alt="logout icon">Log out</a>
             </div>
         </div>
     </div>
@@ -102,7 +84,7 @@
     <div class="modal-overlay" id="purchase-modal" aria-hidden="true">
         <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <div class="powerup-icon modal-icon">
-                <img id="modal-icon" src="" alt="">
+                <img id="modal-icon" alt="">
                 <span class="owned-badge" id="modal-owned">0</span>
             </div>
             <h3 class="powerup-name" id="modal-title">Heal potions</h3>
@@ -126,35 +108,9 @@
     <script src="/js/api.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/coins-sync.js"></script>
+    <script src="/js/profile-dropdown.js"></script>
+    <script src="/js/study-modal.js"></script>
     <script>
-        /* ---------- Navbar: dropdown, avatar, logout ---------- */
-        const profileButton = document.getElementById('profileButton');
-        const dropdownMenu = document.getElementById('dropdownMenu');
-        const dropdownIcon = profileButton.querySelector('.dropdown-icon');
-
-        profileButton.addEventListener('click', e => {
-            e.stopPropagation();
-            dropdownMenu.classList.toggle('active');
-            dropdownIcon.classList.toggle('rotated');
-        });
-        document.addEventListener('click', e => {
-            if (!e.target.closest('.profile-button') && !e.target.closest('.dropdown-menu')) {
-                dropdownMenu.classList.remove('active');
-                dropdownIcon.classList.remove('rotated');
-            }
-        });
-
-        function loadNavbarAvatar() {
-            const el = document.getElementById('navbarAvatar');
-            if (el) el.src = localStorage.getItem('profileAvatar') || '/avatars/Avatar 1.png';
-        }
-        loadNavbarAvatar();
-
-        document.getElementById('logoutBtn').addEventListener('click', () => {
-            localStorage.removeItem('loggedInUsername');
-            localStorage.removeItem('loggedInPassword');
-        });
-
         /* ---------- Shop data (from the server) ---------- */
         // Names, prices, and owned counts come from the server. Only the icons and the card-to-item map live here.
         const ICONS = {
@@ -301,7 +257,6 @@
         modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
-        window.addEventListener('storage', e => { if (e.key === 'profileAvatar') loadNavbarAvatar(); });
         window.addEventListener('pageshow', e => { if (e.persisted) loadShop(); });
 
         loadShop();

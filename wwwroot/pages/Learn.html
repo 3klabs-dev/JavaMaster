@@ -5,47 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Java Master - Learn</title>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&family=Inter:wght@400;500&family=Poppins:wght@600&display=swap" rel="stylesheet">
-    <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+    <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Learn-style.css">
 </head>
 <body>
     <!-- Sidebar Navigation (fixed) -->
-    <nav class="sidebar">
-        <div class="logo-section">
-            <img src="/logo/horizontal-logo-javamaster.png" alt="Java Master logo" class="logo">
-        </div>
-
-        <div class="nav-sections">
-            <a href="Home.html" class="nav-item">
-                <img src="/icons/home.png" alt="Home">
-                Home
-            </a>
-            <a href="Learn.html" class="nav-item active">
-                <img src="/icons/toga cap.png" alt="Learn">
-                Learn
-            </a>
-            <a href="Progress.html" class="nav-item">
-                <img src="/icons/coffee.png" alt="Progress">
-                Progress
-            </a>
-            <a href="Profile.html" class="nav-item">
-                <img src="/icons/profile.png" alt="Profile">
-                Profile
-            </a>
-            <a href="Lobby.html" class="nav-item">
-                <img src="/icons/lobby.png" alt="Lobby">
-                Lobby
-            </a>
-        </div>
-
-        <div class="action-buttons">
-            <a href="Study.html" class="action-btn study-button">
-                <img src="/icons/game console.png" alt="Study">
-                Study
-            </a>
-        </div>
-    </nav>
+    <nav class="sidebar" data-nav="main" data-active="learn"></nav>
+<script src="/js/sidebar.js"></script>
 
     <!-- Top Bar (fixed) -->
     <div class="top-navbar">
@@ -96,7 +63,7 @@
                     <svg class="path-svg" id="pathSvg"></svg>
 
                     <!-- 1 · Hello World (starts as current) -->
-                    <div class="lesson-node current" data-step="1" data-type="lesson"
+                    <div class="lesson-node current" data-step="1" data-node-id="1" data-type="lesson"
                          data-href="/lesson/Lesson 1.html" data-out="right"
                          style="--x:510; --y:60" tabindex="0" role="button">
                         <img src="/nodes/Current node.png" alt="Hello World">
@@ -107,7 +74,7 @@
                     </div>
 
                     <!-- 2 · Variables -->
-                    <div class="lesson-node locked" data-step="2" data-type="lesson"
+                    <div class="lesson-node locked" data-step="2" data-node-id="2" data-type="lesson"
                          data-href="/lesson/Lesson 2.html" data-in="top" data-out="bottom"
                          style="--x:832; --y:279" tabindex="0" role="button">
                         <img src="/nodes/Lock node.png" alt="Variables">
@@ -118,7 +85,7 @@
                     </div>
 
                     <!-- 3 · Data Types -->
-                    <div class="lesson-node locked" data-step="3" data-type="lesson"
+                    <div class="lesson-node locked" data-step="3" data-node-id="3" data-type="lesson"
                          data-href="/lesson/Lesson 3.html" data-in="right" data-out="left"
                          style="--x:558; --y:528" tabindex="0" role="button">
                         <img src="/nodes/Lock node.png" alt="Data Types">
@@ -129,7 +96,7 @@
                     </div>
 
                     <!-- 4 · Java Basics 1 (practice) -->
-                    <div class="lesson-node locked" data-step="4" data-type="practice"
+                    <div class="lesson-node locked" data-step="4" data-node-id="4" data-type="practice"
                          data-href="/lesson/Java Basics 1-Practice.html" data-in="top" data-out="bottom"
                          style="--x:282; --y:803" tabindex="0" role="button">
                         <img src="/nodes/Practice node.png" alt="Java Basics 1 practice">
@@ -140,8 +107,8 @@
                     </div>
 
                     <!-- 5 · Operators & Expressions -->
-                    <div class="lesson-node locked" data-step="5" data-type="lesson"
-                         data-href="Lesson 4.html" data-in="top" data-out="right"
+                    <div class="lesson-node locked" data-step="5" data-node-id="5" data-type="lesson"
+                         data-href="/lesson/Lesson 4.html" data-in="top" data-out="right"
                          style="--x:282; --y:1223" tabindex="0" role="button">
                         <img src="/nodes/Lock node.png" alt="Operators and Expressions">
                         <div class="lesson-label left" style="--lw:200px; --sw:165px">
@@ -151,8 +118,8 @@
                     </div>
 
                     <!-- 6 · Java Basics 2 (practice) -->
-                    <div class="lesson-node locked" data-step="6" data-type="practice"
-                         data-href="Practice 2.html" data-in="left" data-out="bottom"
+                    <div class="lesson-node locked" data-step="6" data-node-id="6" data-type="practice"
+                         data-href="/lesson/Practice 2.html" data-in="left" data-out="bottom"
                          style="--x:738; --y:1223" tabindex="0" role="button">
                         <img src="/nodes/Practice node.png" alt="Java Basics 2 practice">
                         <div class="lesson-label right" style="--lw:130px; --sw:130px">
@@ -162,8 +129,8 @@
                     </div>
 
                     <!-- 7 · Test -->
-                    <div class="lesson-node locked" data-step="7" data-type="test"
-                         data-href="Test 1.html" data-in="right"
+                    <div class="lesson-node locked" data-step="7" data-node-id="7" data-type="test"
+                         data-href="/lesson/Test 1.html" data-in="right"
                          style="--x:489; --y:1578" tabindex="0" role="button">
                         <img src="/nodes/Test node.png" alt="Test">
                         <div class="lesson-label left" style="--lw:190px; --sw:165px">
@@ -184,43 +151,26 @@
         </div>
     </div>
 
-    <script src="/js/badge-manager.js"></script>
+    <script src="/js/api.js"></script>
+  <script src="/js/badge-manager.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/coins-sync.js"></script>
+    <script src="/js/profile-dropdown.js"></script>
     <script src="/js/study-modal.js"></script>
     <script>
-        /* ---------- Profile dropdown ---------- */
-        const profileButton = document.getElementById('profileButton');
-        const dropdownMenu = document.getElementById('dropdownMenu');
-        const dropdownIcon = profileButton.querySelector('.dropdown-icon');
-
-        profileButton.addEventListener('click', function (e) {
-            e.stopPropagation();
-            dropdownMenu.classList.toggle('active');
-            dropdownIcon.classList.toggle('rotated');
-        });
-
-        document.addEventListener('click', function (e) {
-            if (!e.target.closest('.profile-button') && !e.target.closest('.dropdown-menu')) {
-                dropdownMenu.classList.remove('active');
-                dropdownIcon.classList.remove('rotated');
-            }
-        });
 
         /* ---------- Avatar ---------- */
-        function loadNavbarAvatar() {
-            const savedAvatar = localStorage.getItem('profileAvatar') || '/avatars/Avatar 1.png';
-            const el = document.getElementById('navbarAvatar');
-            if (el) el.src = savedAvatar;
-        }
-        loadNavbarAvatar();
+        // The chosen avatar belongs to the account, so js/api.js reads it from
+        // the server and puts it in the navbar.
 
         window.addEventListener('storage', function (e) {
-            if (e.key === 'profileAvatar') loadNavbarAvatar();
             if (e.key === 'coins' && typeof loadCoinsDisplay === 'function') loadCoinsDisplay();
-            if (e.key === 'completedLessons' || e.key === 'currentLesson') {
-                loadLessonProgress();
-            }
+        });
+
+        // Coming back from a lesson should show the path the server has now,
+        // not the one that was there when the page was first loaded.
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) loadLessonProgress();
         });
 
         /* ---------- Lesson path ---------- */
@@ -239,36 +189,45 @@
         const nodes  = Array.from(document.querySelectorAll('.lesson-node'));
 
         /*
-          Progress is stored by step number (1-7):
-            currentLesson    -> step the learner is on (default 1)
-            completedLessons -> array of finished steps
+          The server owns the learn path. /api/learn/path reports every node as
+          Completed, Unlocked or Locked, and that is the only thing that decides
+          how a node is drawn. Nothing about progress is kept in the browser.
         */
-        async function loadLessonProgress() {
-            let sections = [];
-            try {
-                const res = await fetch('/api/learn/path');
-                if (!res.ok) throw new Error('path ' + res.status);
-                sections = await res.json();
-            } catch (e) {
-                console.error('Could not load the Learn path', e);
-                drawPath();
-                jumpToCurrent();
-                return;
-            }
-            const status = {};
-            sections.forEach(s => (s.nodes || []).forEach(n => { status[n.id] = n.status; }));
+        function loadLessonProgress() {
+            fetch('/api/learn/path')
+                .then(r => {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(sections => {
+                    const status = {};
+                    (sections || []).forEach(s =>
+                        (s.nodes || []).forEach(n => { status[n.id] = n.status; }));
+                    applyNodeStates(status);
+                })
+                .catch(err => {
+                    // The server could not be reached, so nothing can be unlocked.
+                    applyNodeStates({});
+                    console.error('Could not load the learn path', err);
+                });
+        }
 
+        function applyNodeStates(status) {
             nodes.forEach(node => {
-                const step = parseInt(node.dataset.step, 10);   // step number = node id (1-7)
+                const id  = node.dataset.nodeId;
                 const type = node.dataset.type;
                 const img  = node.querySelector(':scope > img');
-                const s = status[step];
-                const state = s === 'Completed' ? 'completed' : s === 'Unlocked' ? 'current' : 'locked';
 
                 node.classList.remove('locked', 'current', 'completed');
+
+                let state;
+                if (status[id] === 'Completed')      state = 'completed';
+                else if (status[id] === 'Unlocked')  state = 'current';
+                else                                  state = 'locked';
+
                 node.classList.add(state);
                 node.dataset.state = state;
-                img.src = (type === 'lesson' || state !== 'locked') ? NODE_IMAGES.lesson[state] : NODE_IMAGES[type];
+                img.src = type === 'lesson' ? NODE_IMAGES.lesson[state] : NODE_IMAGES[type];
             });
 
             drawPath();
@@ -276,7 +235,7 @@
         }
 
         /* Opening Learn from anywhere lands on the current node.
-        Reload and Back button: browser restores scroll, so no jump. */
+           Reload and the Back button keep the browser's restored scroll, so no jump. */
         let jumped = false;
 
         function getScroller(el) {
@@ -383,22 +342,13 @@
         window.addEventListener('load', () => { fitStage(); loadLessonProgress(); });
         window.addEventListener('resize', fitStage);
 
-        /* ---------- Logout ---------- */
-        const logoutBtn = document.getElementById('logoutBtn');
-        if (logoutBtn) {
-            logoutBtn.addEventListener('click', function () {
-                localStorage.removeItem('loggedInUsername');
-                localStorage.removeItem('loggedInPassword');
-            });
-        }
-
         /* ---------- Coins + notifications ---------- */
         window.addEventListener('DOMContentLoaded', function () {
             if (typeof loadCoinsDisplay === 'function') loadCoinsDisplay();
             NotificationManager.updateBadge();
         });
 
-        window.addEventListener('pageshow', e => { if (e.persisted) loadLessonProgress(); });
+
     </script>
 </body>
 </html>

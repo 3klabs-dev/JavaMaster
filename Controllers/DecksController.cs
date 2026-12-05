@@ -12,6 +12,11 @@ namespace JavaMaster.Api.Controllers;
 [Route("api/decks")]
 public class DecksController : ControllerBase
 {
+    private static readonly string[] ShareValues = { "public", "private" };
+
+    // No 0/O or 1/I, so a code is easy to read out loud.
+    private const string ShareCodeChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _me;
 
@@ -21,140 +26,127 @@ public class DecksController : ControllerBase
         _me = me;
     }
 
-    public record DeckRequest(string? Name, string? Share, int Cover, JsonElement[]? Cards);
-    public record ShareRequest(string? Share);
+    // Every field is optional because the deck builder saves partial changes:
+    // the older Create Deck page sends Items + Types, the builder sends Cards.
+    public record DeckRequest(
+        string? Name,
+        string? Description,
+        int? Cover,
+        int? Items,
+        string[]? Types,
+        string? Share,
+        JsonElement? Cards);
 
-    private sealed class ValidationError : Exception
-    {
-        public ValidationError(string message) : base(message) { }
-    }
+    public record DeckCheckRequest(Guid SessionId, int CardIndex, JsonElement Answer);
+    public record DeckRevealRequest(Guid SessionId, int CardIndex);
+    public record DeckHintRequest(Guid SessionId, int CardIndex, int[]? Exclude);
+    public record DeckFinishRequest(Guid SessionId);
 
-    // ---------- Endpoints ----------
+    private record StudyAnswerState(bool FirstTryCorrect, int Attempts);
 
+    // The player's own decks, newest edited first.
     [HttpGet]
     public async Task<IActionResult> List()
     {
         var user = await _me.GetAsync();
-
-        var rows = await _db.Decks
+        var decks = await _db.Decks
+            .AsNoTracking()
             .Where(d => d.OwnerUserId == user.Id)
             .OrderByDescending(d => d.UpdatedAt)
-            .Select(d => new
-            {
-                d.Id, d.Name, d.Share, d.CoverNumber, d.ShareCode, d.CreatedAt, d.UpdatedAt,
-                CardTypes = d.Cards.Select(c => c.Type).ToList()
-            })
             .ToListAsync();
 
-        return Ok(rows.Select(r => new
-        {
-            id = r.Id,
-            name = r.Name,
-            share = r.Share,
-            cover = r.CoverNumber,
-            shareCode = r.ShareCode,
-            items = r.CardTypes.Count,
-            types = OrderTypes(r.CardTypes),
-            createdAt = Utc(r.CreatedAt),
-            updatedAt = Utc(r.UpdatedAt)
-        }));
+        return Ok(decks.Select(d => Summary(d, user.Id)));
     }
 
+    // A deck opens for its owner, and for anyone with the link when it is public.
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id)
     {
         var user = await _me.GetAsync();
-        var deck = await _db.Decks.Include(d => d.Cards)
-            .FirstOrDefaultAsync(d => d.Id == id && d.OwnerUserId == user.Id);
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
         if (deck == null) return NotFound(new { error = "Deck not found." });
+        if (deck.OwnerUserId != user.Id && deck.Share != "public")
+            return NotFound(new { error = "Deck not found." });
 
-        return Ok(ToDetail(deck, deck.Cards));
+        return deck.OwnerUserId == user.Id
+            ? Ok(Summary(deck, user.Id))
+            : Ok(PublicSummary(deck));
     }
 
-// Play a Shared Deck: finds a Public deck by its code. Any user can look up a Public deck.
+    // A shared deck shows its details but not its cards or answer keys.
     [HttpGet("code/{code}")]
     public async Task<IActionResult> FindByCode(string code)
     {
         var clean = (code ?? "").Trim().ToUpperInvariant();
+        if (clean.Length != GameRules.DeckShareCodeLength)
+            return NotFound(new { error = "No public deck matches that code." });
+
         var found = await _db.Decks
+            .AsNoTracking()
             .Where(d => d.ShareCode == clean && d.Share == "public")
             .Select(d => new { d.Id })
             .FirstOrDefaultAsync();
-        if (found == null) return NotFound(new { error = "No public deck matches that code." });
 
+        if (found == null) return NotFound(new { error = "No public deck matches that code." });
         return Ok(new { id = found.Id });
     }
 
-    // Publish
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] DeckRequest req)
     {
         var user = await _me.GetAsync();
 
-        (string name, string share, List<DeckCard> cards) v;
-        try { v = Validate(req); }
-        catch (ValidationError ex) { return BadRequest(new { error = ex.Message }); }
+        var applied = Apply(req, null);
+        if (applied.error != null) return BadRequest(new { error = applied.error });
 
-        var now = DateTime.UtcNow;
-        var deck = new Deck
-        {
-            OwnerUserId = user.Id,
-            Name = v.name,
-            Share = v.share,
-            CoverNumber = req.Cover,
-            ShareCode = await NewShareCodeAsync(),
-            CreatedAt = now,
-            UpdatedAt = now,
-            Cards = v.cards
-        };
+        var deck = applied.deck!;
+        deck.OwnerUserId = user.Id;
+        deck.ShareCode = await NewShareCodeAsync();
+        deck.CreatedAt = DateTime.UtcNow;
+        deck.UpdatedAt = deck.CreatedAt;
 
         _db.Decks.Add(deck);
         await _db.SaveChangesAsync();
 
-        return StatusCode(201, ToDetail(deck, v.cards));
+        return StatusCode(201, Summary(deck, user.Id));
     }
 
-    // Save: replaces all cards, moves UpdatedAt
-    [HttpPut("{id:int}")]
+    // Publishes or saves a deck. Only the fields that were sent are replaced.
+    [HttpPatch("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] DeckRequest req)
     {
         var user = await _me.GetAsync();
-        var deck = await _db.Decks.Include(d => d.Cards)
-            .FirstOrDefaultAsync(d => d.Id == id && d.OwnerUserId == user.Id);
+        var deck = await _db.Decks.FirstOrDefaultAsync(d => d.Id == id && d.OwnerUserId == user.Id);
         if (deck == null) return NotFound(new { error = "Deck not found." });
 
-        (string name, string share, List<DeckCard> cards) v;
-        try { v = Validate(req); }
-        catch (ValidationError ex) { return BadRequest(new { error = ex.Message }); }
+        var applied = Apply(req, deck);
+        if (applied.error != null) return BadRequest(new { error = applied.error });
 
-        await using var tx = await _db.Database.BeginTransactionAsync();
-
-        // Delete old cards first, so the unique (DeckId, Position) index never clashes.
-        _db.DeckCards.RemoveRange(deck.Cards);
-        await _db.SaveChangesAsync();
-
-        foreach (var c in v.cards)
-        {
-            c.DeckId = deck.Id;
-            _db.DeckCards.Add(c);
-        }
-        deck.Name = v.name;
-        deck.Share = v.share;
-        deck.CoverNumber = req.Cover;
         deck.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        await tx.CommitAsync();
-
-        return Ok(ToDetail(deck, v.cards));
+        return Ok(Summary(deck, user.Id));
     }
 
-    // Public / Private: does NOT move UpdatedAt
-    [HttpPatch("{id:int}/share")]
-    public async Task<IActionResult> SetShare(int id, [FromBody] ShareRequest req)
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
     {
-        var share = req.Share ?? "";
-        if (!GameRules.DeckShareValues.Contains(share))
+        var user = await _me.GetAsync();
+        var deck = await _db.Decks.FirstOrDefaultAsync(d => d.Id == id && d.OwnerUserId == user.Id);
+        if (deck == null) return NotFound(new { error = "Deck not found." });
+
+        _db.Decks.Remove(deck);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // Public or Private. This does not move UpdatedAt, because changing who can
+    // see a deck is not an edit of its cards.
+    [HttpPatch("{id:int}/share")]
+    public async Task<IActionResult> SetShare(int id, [FromBody] DeckRequest? req)
+    {
+        var share = req?.Share ?? "";
+        if (!ShareValues.Contains(share))
             return BadRequest(new { error = "Share must be public or private." });
 
         var user = await _me.GetAsync();
@@ -163,257 +155,418 @@ public class DecksController : ControllerBase
 
         deck.Share = share;
         await _db.SaveChangesAsync();
-
-        return Ok(new { id = deck.Id, share = deck.Share, updatedAt = Utc(deck.UpdatedAt) });
+        return Ok(new { id = deck.Id, share = deck.Share });
     }
 
-    // ---------- Output ----------
-
-    private static DateTime Utc(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc);
-
-    private static string[] OrderTypes(IEnumerable<string> types)
+    // Starts a study session. The browser gets questions without answer keys.
+    [HttpGet("{id:int}/study")]
+    public async Task<IActionResult> Study(int id)
     {
-        var set = types.ToHashSet();
-        return GameRules.DeckQuestionTypes.Where(set.Contains).ToArray();
+        var user = await _me.GetAsync();
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        if (deck == null || (deck.OwnerUserId != user.Id && deck.Share != "public"))
+            return NotFound(new { error = "Deck not found." });
+
+        var questions = DeckStudy.Questions(deck.Cards);
+        if (questions.Count == 0)
+            return BadRequest(new { error = "This deck has no playable cards yet." });
+
+        var session = new DeckStudySession { UserId = user.Id, DeckId = deck.Id };
+        _db.DeckStudySessions.Add(session);
+        await _db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            sessionId = session.Id,
+            deck = DeckInfo(deck, user.Id, questions.Count),
+            rules = new
+            {
+                passAccuracy = GameRules.DeckPassAccuracy,
+                xpReward = GameRules.DeckCompletionXp,
+                coinsReward = GameRules.DeckCompletionCoins,
+                refillCost = GameRules.DeckRefillCost,
+                maxHintsPerQuestion = GameRules.DeckMaxHintsPerQuestion
+            },
+            questions
+        });
     }
 
-    private static object ToDetail(Deck d, IEnumerable<DeckCard> cards)
+    // One answer. The server checks it and remembers whether the first try was right.
+    [HttpPost("{id:int}/check")]
+    public async Task<IActionResult> Check(int id, [FromBody] DeckCheckRequest? req)
     {
-        var list = cards.OrderBy(c => c.Position).ToList();
+        if (req == null) return BadRequest(new { error = "Missing answer." });
+
+        var user = await _me.GetAsync();
+        var session = await FindSessionAsync(id, req.SessionId, user.Id);
+        if (session == null || session.CompletedAt != null)
+            return BadRequest(new { error = "This study session is not active." });
+
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        var card = deck == null ? null : DeckStudy.CardAt(deck.Cards, req.CardIndex);
+        if (card == null || DeckStudy.Reveal(card.Value) == null)
+            return BadRequest(new { error = "Unknown card." });
+
+        var result = DeckStudy.Check(card.Value, req.Answer);
+        var key = req.CardIndex.ToString();
+        var answers = ReadAnswers(session.AnswersJson);
+        if (answers.TryGetValue(key, out var existing))
+            answers[key] = existing with { Attempts = existing.Attempts + 1 };
+        else
+            answers[key] = new StudyAnswerState(result.Correct, 1);
+
+        session.AnswersJson = JsonSerializer.Serialize(answers);
+        await _db.SaveChangesAsync();
+        return Ok(new { correct = result.Correct, wrong = result.Wrong });
+    }
+
+    // Reveal is an explicit hint, so it marks the card as not correct on the first try.
+    [HttpPost("{id:int}/reveal")]
+    public async Task<IActionResult> Reveal(int id, [FromBody] DeckRevealRequest? req)
+    {
+        if (req == null) return BadRequest(new { error = "Missing card." });
+
+        var user = await _me.GetAsync();
+        var session = await FindSessionAsync(id, req.SessionId, user.Id);
+        if (session == null || session.CompletedAt != null)
+            return BadRequest(new { error = "This study session is not active." });
+
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        var card = deck == null ? null : DeckStudy.CardAt(deck.Cards, req.CardIndex);
+        var answer = card == null ? null : DeckStudy.Reveal(card.Value);
+        if (answer == null) return BadRequest(new { error = "Unknown card." });
+
+        var key = req.CardIndex.ToString();
+        var answers = ReadAnswers(session.AnswersJson);
+        if (!answers.ContainsKey(key))
+            answers[key] = new StudyAnswerState(false, 0);   // not right on the first try
+        session.AnswersJson = JsonSerializer.Serialize(answers);
+        await _db.SaveChangesAsync();
+        return Ok(new { answer });
+    }
+
+    // A hint only names a wrong option; it never sends the correct answer.
+    [HttpPost("{id:int}/hint")]
+    public async Task<IActionResult> Hint(int id, [FromBody] DeckHintRequest? req)
+    {
+        if (req == null) return BadRequest(new { error = "Missing card." });
+
+        var user = await _me.GetAsync();
+        var session = await FindSessionAsync(id, req.SessionId, user.Id);
+        if (session == null || session.CompletedAt != null)
+            return BadRequest(new { error = "This study session is not active." });
+
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        var card = deck == null ? null : DeckStudy.CardAt(deck.Cards, req.CardIndex);
+        if (card == null) return BadRequest(new { error = "Unknown card." });
+
+        var index = DeckStudy.Hint(card.Value, req.Exclude ?? Array.Empty<int>());
+        if (index == null) return Ok(new { index = (int?)null, quantity = (int?)null });
+
+        // The server spends the hint, so calling this endpoint directly cannot
+        // bypass the inventory the way a browser-only check could.
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        var lockedUser = await UserRowLock.AcquireAsync(_db, _me);
+        var hintItem = await _db.ShopItems.FirstOrDefaultAsync(s => s.Code == "HINT" && s.IsActive);
+        if (hintItem == null)
+            return BadRequest(new { error = "Hints are not available right now." });
+
+        var inventory = await _db.UserInventory.FindAsync(lockedUser.Id, hintItem.Id);
+        var owned = inventory?.Quantity ?? 0;
+        if (owned < 1)
+            return BadRequest(new { error = "You have no hints left.", owned });
+
+        inventory!.Quantity = owned - 1;
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        return Ok(new { index, quantity = inventory.Quantity });
+    }
+
+    // Finishing a deck pays XP and coins once. The score comes from the
+    // server-side first-try results, never from a number sent by the browser.
+    [HttpPost("{id:int}/complete")]
+    public async Task<IActionResult> Complete(int id, [FromBody] DeckFinishRequest? req)
+    {
+        if (req == null || req.SessionId == Guid.Empty)
+            return BadRequest(new { error = "Missing study session." });
+
+        var access = await _me.GetAsync();
+        var session = await FindSessionAsync(id, req.SessionId, access.Id);
+        if (session == null) return NotFound(new { error = "Study session not found." });
+        if (session.CompletedAt != null)
+            return BadRequest(new { error = "This study session is already finished." });
+
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        if (deck == null) return NotFound(new { error = "Deck not found." });
+
+        var total = DeckStudy.Questions(deck.Cards).Count;
+        var answers = ReadAnswers(session.AnswersJson);
+        var correct = answers.Values.Count(a => a.FirstTryCorrect);
+        var accuracy = total == 0 ? 0 : (int)Math.Round(correct * 100.0 / total);
+
+        if (accuracy < GameRules.DeckPassAccuracy)
+        {
+            // Leave the session open so the same attempt can be retried.
+            return BadRequest(new
+            {
+                error = $"You need at least {GameRules.DeckPassAccuracy}% accuracy to pass.",
+                accuracy
+            });
+        }
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        var user = await UserRowLock.AcquireAsync(_db, _me);
+
+        var progress = await _db.UserDeckProgress.FindAsync(user.Id, deck.Id);
+        var firstTime = progress == null;
+        var xp = firstTime ? GameRules.DeckCompletionXp : 0;
+        var coins = firstTime ? GameRules.DeckCompletionCoins : 0;
+
+        var ranks = await _db.Ranks.ToListAsync();
+        var rankBefore = RankCalculator.For(user.TotalXp, ranks);
+        var xpBefore = user.TotalXp;
+
+        user.TotalXp += xp;
+        user.XpUpdatedAt = DateTime.UtcNow;
+        user.Coins += coins;
+
+        if (progress == null)
+        {
+            progress = new UserDeckProgress { UserId = user.Id, DeckId = deck.Id };
+            _db.UserDeckProgress.Add(progress);
+        }
+        progress.TimesCompleted++;
+        progress.BestAccuracy = Math.Max(progress.BestAccuracy, accuracy);
+        progress.LastPlayedAt = DateTime.UtcNow;
+        session.CompletedAt = DateTime.UtcNow;
+
+        var rankAfter = RankCalculator.For(user.TotalXp, ranks);
+        if (firstTime)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You finished {deck.Name}. +{xp} XP, +{coins} coins.",
+                "🎉", "deck");
+        if (rankAfter.Name != rankBefore.Name)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You reached the {rankAfter.Name} rank!",
+                "⭐", "rank");
+
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        return Ok(new
+        {
+            xpBefore,
+            xpAfter = user.TotalXp,
+            xpEarned = xp,
+            rankBefore = rankBefore.Name,
+            rankAfter = rankAfter.Name,
+            rankIcon = "/rank titles/" + rankAfter.IconFile,
+            rankMinXp = rankAfter.RankMinXp,
+            rankMaxXp = rankAfter.RankMaxXp,
+            coinsEarned = coins,
+            coinsTotal = user.Coins,
+            firstTime,
+            accuracy,
+            bestAccuracy = progress.BestAccuracy
+        });
+    }
+
+    private Task<DeckStudySession?> FindSessionAsync(int deckId, Guid sessionId, int userId) =>
+        _db.DeckStudySessions.FirstOrDefaultAsync(s =>
+            s.Id == sessionId && s.UserId == userId && s.DeckId == deckId);
+
+    private static Dictionary<string, StudyAnswerState> ReadAnswers(string json)
+    {
+        try { return JsonSerializer.Deserialize<Dictionary<string, StudyAnswerState>>(json) ?? new(); }
+        catch (JsonException) { return new(); }
+    }
+
+    private static object DeckInfo(Deck deck, int userId, int items)
+    {
+        string[] types;
+        try { types = JsonSerializer.Deserialize<string[]>(deck.QuestionTypes) ?? Array.Empty<string>(); }
+        catch (JsonException) { types = Array.Empty<string>(); }
+
         return new
         {
-            id = d.Id,
-            name = d.Name,
-            share = d.Share,
-            cover = d.CoverNumber,
-            shareCode = d.ShareCode,
-            items = list.Count,
-            types = OrderTypes(list.Select(c => c.Type)),
-            cards = list.Select(ToCard).ToList(),
-            createdAt = Utc(d.CreatedAt),
-            updatedAt = Utc(d.UpdatedAt)
+            id = deck.Id,
+            name = deck.Name,
+            cover = deck.CoverNumber,
+            items,
+            share = deck.Share,
+            shareCode = deck.ShareCode,
+            isOwner = deck.OwnerUserId == userId,
+            types
         };
     }
 
-    private static Dictionary<string, object> ToCard(DeckCard c)
+    private record Applied(Deck? deck, string? error);
+
+    // Validates the request and applies it to a new deck (create) or a stored deck (update).
+    private static Applied Apply(DeckRequest req, Deck? target)
     {
-        var card = new Dictionary<string, object>
+        var deck = target ?? new Deck();
+        var isCreate = target == null;
+
+        if (isCreate || req.Name != null)
         {
-            ["type"] = c.Type,
-            ["question"] = c.Question
-        };
-        var data = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(c.Data) ?? new();
-        foreach (var kv in data) card[kv.Key] = kv.Value;
-        return card;
+            var name = req.Name?.Trim() ?? "";
+            if (name.Length == 0)
+                return new(null, "Enter a deck name.");
+            if (name.Length > GameRules.DeckNameMaxLength)
+                return new(null, $"Deck name can be at most {GameRules.DeckNameMaxLength} characters.");
+            deck.Name = name;
+        }
+
+        if (req.Description != null)
+        {
+            var description = req.Description.Trim();
+            if (description.Length > GameRules.DeckDescriptionMaxLength)
+                return new(null, $"Description can be at most {GameRules.DeckDescriptionMaxLength} characters.");
+            deck.Description = description.Length == 0 ? null : description;
+        }
+
+        if (isCreate || req.Cover != null)
+        {
+            if (req.Cover == null || req.Cover < 1 || req.Cover > GameRules.DeckCoverCount)
+                return new(null, "Choose a cover image.");
+            deck.CoverNumber = req.Cover.Value;
+        }
+
+        if (req.Share != null)
+        {
+            if (!ShareValues.Contains(req.Share))
+                return new(null, "Choose who can see this deck.");
+            deck.Share = req.Share;
+        }
+
+        if (req.Cards != null)
+        {
+            // The builder saves the card list as JSON. Keep the important checks here
+            // (a real list, the allowed types, a size limit) so the API cannot be used
+            // to store an arbitrary blob.
+            if (req.Cards.Value.ValueKind != JsonValueKind.Array)
+                return new(null, "The cards must be a list.");
+
+            var cards = req.Cards.Value;
+            var count = cards.GetArrayLength();
+            if (count < 1)
+                return new(null, "Add at least one card.");
+            if (count > GameRules.DeckCardMaxCount)
+                return new(null, $"A deck can have at most {GameRules.DeckCardMaxCount} cards.");
+
+            var json = cards.GetRawText();
+            if (json.Length > GameRules.DeckCardsMaxJsonLength)
+                return new(null, "This deck is too large to save.");
+
+            var types = new List<string>();
+            foreach (var card in cards.EnumerateArray())
+            {
+                if (card.ValueKind != JsonValueKind.Object ||
+                    !card.TryGetProperty("type", out var typeElement) ||
+                    typeElement.ValueKind != JsonValueKind.String)
+                    return new(null, "Every card needs a type.");
+
+                var type = typeElement.GetString() ?? "";
+                if (!GameRules.DeckQuestionTypes.Contains(type))
+                    return new(null, $"Unknown card type: {type}");
+                if (!types.Contains(type)) types.Add(type);
+            }
+
+            deck.Cards = json;
+            deck.ItemCount = count;
+            deck.QuestionTypes = JsonSerializer.Serialize(
+                GameRules.DeckQuestionTypes.Where(types.Contains));
+        }
+        else if (isCreate)
+        {
+            // The older Create Deck page sends a target item count and a type list
+            // instead of cards. It still works, so that page is not broken.
+            if (req.Items == null || !GameRules.DeckItemOptions.Contains(req.Items.Value))
+                return new(null, "Select the number of items.");
+
+            var chosen = req.Types ?? Array.Empty<string>();
+            if (chosen.Length == 0 || chosen.Any(t => !GameRules.DeckQuestionTypes.Contains(t)))
+                return new(null, "Keep at least one question type.");
+
+            deck.ItemCount = req.Items.Value;
+            deck.QuestionTypes = JsonSerializer.Serialize(
+                GameRules.DeckQuestionTypes.Where(chosen.Contains));
+        }
+
+        return new(deck, null);
     }
 
-    // ---------- Share code ----------
+    private static object Summary(Deck deck, int userId)
+    {
+        JsonElement cards;
+        string[] types;
+        try { cards = JsonSerializer.Deserialize<JsonElement>(deck.Cards); }
+        catch (JsonException) { cards = JsonSerializer.Deserialize<JsonElement>("[]"); }
+        try { types = JsonSerializer.Deserialize<string[]>(deck.QuestionTypes) ?? Array.Empty<string>(); }
+        catch (JsonException) { types = Array.Empty<string>(); }
 
-    private const string CodeChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // no 0, O, 1, I
+        // Epoch milliseconds keep the browser-side sorting simple (newest edited first).
+        static long Ms(DateTime t) =>
+            new DateTimeOffset(DateTime.SpecifyKind(t, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
 
+        return new
+        {
+            id = deck.Id,
+            name = deck.Name,
+            description = deck.Description,
+            cover = deck.CoverNumber,
+            items = deck.ItemCount,
+            share = deck.Share,
+            shareCode = deck.ShareCode,
+            isOwner = deck.OwnerUserId == userId,
+            types,
+            cards,
+            createdAt = Ms(deck.CreatedAt),
+            updatedAt = Ms(deck.UpdatedAt)
+        };
+    }
+
+    // A public deck that belongs to someone else: metadata only, no cards.
+    private static object PublicSummary(Deck deck)
+    {
+        string[] types;
+        try { types = JsonSerializer.Deserialize<string[]>(deck.QuestionTypes) ?? Array.Empty<string>(); }
+        catch (JsonException) { types = Array.Empty<string>(); }
+
+        static long Ms(DateTime t) =>
+            new DateTimeOffset(DateTime.SpecifyKind(t, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+
+        return new
+        {
+            id = deck.Id,
+            name = deck.Name,
+            description = deck.Description,
+            cover = deck.CoverNumber,
+            items = deck.ItemCount,
+            share = deck.Share,
+            shareCode = deck.ShareCode,
+            isOwner = false,
+            types,
+            cards = Array.Empty<object>(),
+            createdAt = Ms(deck.CreatedAt),
+            updatedAt = Ms(deck.UpdatedAt)
+        };
+    }
+
+    // A new random code that is not already used by another deck.
     private async Task<string> NewShareCodeAsync()
     {
-        while (true)
+        for (var attempt = 0; attempt < 25; attempt++)
         {
             var code = new string(Enumerable.Range(0, GameRules.DeckShareCodeLength)
-                .Select(_ => CodeChars[RandomNumberGenerator.GetInt32(CodeChars.Length)])
+                .Select(_ => ShareCodeChars[RandomNumberGenerator.GetInt32(ShareCodeChars.Length)])
                 .ToArray());
             if (!await _db.Decks.AnyAsync(d => d.ShareCode == code)) return code;
         }
+        throw new InvalidOperationException("Could not create a unique deck code.");
     }
-
-    // ---------- Validation ----------
-
-    private static (string name, string share, List<DeckCard> cards) Validate(DeckRequest req)
-    {
-        var name = req.Name?.Trim() ?? "";
-        if (name.Length == 0)
-            throw new ValidationError("Enter a deck name.");
-        if (name.Length > GameRules.DeckNameMaxLength)
-            throw new ValidationError($"Deck name can be at most {GameRules.DeckNameMaxLength} characters.");
-
-        if (req.Cover < 1 || req.Cover > GameRules.DeckCoverCount)
-            throw new ValidationError("Choose a cover image.");
-
-        var share = req.Share ?? "";
-        if (!GameRules.DeckShareValues.Contains(share))
-            throw new ValidationError("Share must be public or private.");
-
-        var raw = req.Cards ?? Array.Empty<JsonElement>();
-        if (raw.Length < GameRules.DeckMinCards)
-            throw new ValidationError("Add at least 1 card.");
-        if (raw.Length > GameRules.DeckMaxCards)
-            throw new ValidationError($"A deck can have at most {GameRules.DeckMaxCards} cards.");
-
-        var cards = new List<DeckCard>();
-        for (var i = 0; i < raw.Length; i++)
-            cards.Add(BuildCard(raw[i], i));
-
-        return (name, share, cards);
-    }
-
-    private static DeckCard BuildCard(JsonElement el, int index)
-    {
-        var label = $"Card {index + 1}: ";
-        if (el.ValueKind != JsonValueKind.Object)
-            throw new ValidationError(label + "invalid card.");
-
-        var type = Str(el, "type");
-        if (!GameRules.DeckQuestionTypes.Contains(type))
-            throw new ValidationError(label + "unknown question type.");
-
-        var question = Str(el, "question").Trim();
-        if (question.Length == 0)
-            throw new ValidationError(label + "enter a question.");
-        if (question.Length > GameRules.DeckQuestionMaxLength)
-            throw new ValidationError(label + $"question can be at most {GameRules.DeckQuestionMaxLength} characters.");
-
-        var data = new Dictionary<string, object>();
-        switch (type)
-        {
-            case "multiple-choice": ReadChoice(el, label, data); break;
-            case "true-false":      ReadTrueFalse(el, label, data); break;
-            case "matching":        ReadMatching(el, label, data); break;
-            case "fill-blank-code": ReadCode(el, label, false, data); break;
-            case "drag-drop-code":  ReadCode(el, label, true, data); break;
-        }
-
-        return new DeckCard
-        {
-            Position = index,
-            Type = type,
-            Question = question,
-            Data = JsonSerializer.Serialize(data)
-        };
-    }
-
-    private static void ReadChoice(JsonElement el, string label, Dictionary<string, object> data)
-    {
-        var options = Arr(el, "options").Select(Trimmed).ToList();
-        if (options.Count != 4 || options.Any(o => o.Length == 0))
-            throw new ValidationError(label + "enter all 4 options.");
-        if (options.Any(o => o.Length > GameRules.DeckOptionMaxLength))
-            throw new ValidationError(label + $"each option can be at most {GameRules.DeckOptionMaxLength} characters.");
-        if (options.Distinct(StringComparer.OrdinalIgnoreCase).Count() != 4)
-            throw new ValidationError(label + "options must all be different.");
-
-        if (!el.TryGetProperty("correct", out var c) || c.ValueKind != JsonValueKind.Number
-            || !c.TryGetInt32(out var correct) || correct < 0 || correct > 3)
-            throw new ValidationError(label + "choose the correct option.");
-
-        data["options"] = options;
-        data["correct"] = correct;
-    }
-
-    private static void ReadTrueFalse(JsonElement el, string label, Dictionary<string, object> data)
-    {
-        if (!el.TryGetProperty("answer", out var a)
-            || (a.ValueKind != JsonValueKind.True && a.ValueKind != JsonValueKind.False))
-            throw new ValidationError(label + "choose True or False.");
-
-        data["answer"] = a.GetBoolean();
-    }
-
-    private static void ReadMatching(JsonElement el, string label, Dictionary<string, object> data)
-    {
-        var raw = Arr(el, "pairs");
-        if (raw.Length < GameRules.DeckMinPairs || raw.Length > GameRules.DeckMaxPairs)
-            throw new ValidationError(label + $"use {GameRules.DeckMinPairs} to {GameRules.DeckMaxPairs} pairs.");
-
-        var pairs = new List<Dictionary<string, string>>();
-        foreach (var p in raw)
-        {
-            var item = Str(p, "item").Trim();
-            var answer = Str(p, "answer").Trim();
-            if (item.Length == 0 || answer.Length == 0)
-                throw new ValidationError(label + "fill in every pair.");
-            if (item.Length > GameRules.DeckMatchTextMaxLength || answer.Length > GameRules.DeckMatchTextMaxLength)
-                throw new ValidationError(label + $"pair text can be at most {GameRules.DeckMatchTextMaxLength} characters.");
-            pairs.Add(new Dictionary<string, string> { ["item"] = item, ["answer"] = answer });
-        }
-
-        if (pairs.Select(p => p["item"]).Distinct(StringComparer.OrdinalIgnoreCase).Count() != pairs.Count)
-            throw new ValidationError(label + "items must all be different.");
-        if (pairs.Select(p => p["answer"]).Distinct(StringComparer.OrdinalIgnoreCase).Count() != pairs.Count)
-            throw new ValidationError(label + "answers must all be different.");
-
-        data["pairs"] = pairs;
-    }
-
-    private static void ReadCode(JsonElement el, string label, bool withDecoys, Dictionary<string, object> data)
-    {
-        var answers = Arr(el, "answers").Select(Trimmed).ToList();
-        if (answers.Count < GameRules.DeckMinBlanks || answers.Count > GameRules.DeckMaxBlanks)
-            throw new ValidationError(label + $"use {GameRules.DeckMinBlanks} to {GameRules.DeckMaxBlanks} blanks.");
-        if (answers.Any(a => a.Length == 0))
-            throw new ValidationError(label + "fill in every blank answer.");
-        if (answers.Any(a => a.Length > GameRules.DeckAnswerMaxLength))
-            throw new ValidationError(label + $"each answer can be at most {GameRules.DeckAnswerMaxLength} characters.");
-
-        var parts = new List<Dictionary<string, object>>();
-        var usedBlanks = new List<int>();
-        var codeLength = 0;
-        foreach (var p in Arr(el, "parts"))
-        {
-            if (p.ValueKind != JsonValueKind.Object)
-                throw new ValidationError(label + "invalid code.");
-
-            if (p.TryGetProperty("blank", out var b))
-            {
-                if (b.ValueKind != JsonValueKind.Number || !b.TryGetInt32(out var idx))
-                    throw new ValidationError(label + "invalid blank.");
-                usedBlanks.Add(idx);
-                parts.Add(new Dictionary<string, object> { ["blank"] = idx });
-            }
-            else
-            {
-                var text = Str(p, "text");
-                codeLength += text.Length;
-                parts.Add(new Dictionary<string, object> { ["text"] = text });
-            }
-        }
-
-        if (usedBlanks.Count != answers.Count
-            || !usedBlanks.OrderBy(x => x).SequenceEqual(Enumerable.Range(0, answers.Count)))
-            throw new ValidationError(label + "each blank needs exactly one answer.");
-        if (codeLength > GameRules.DeckCodeMaxLength)
-            throw new ValidationError(label + $"code can be at most {GameRules.DeckCodeMaxLength} characters.");
-
-        data["parts"] = parts;
-        data["answers"] = answers;
-
-        if (!withDecoys) return;
-
-        // Empty decoys are dropped
-        var decoys = Arr(el, "decoys").Select(Trimmed).Where(d => d.Length > 0).ToList();
-        if (decoys.Count > GameRules.DeckMaxDecoys)
-            throw new ValidationError(label + $"use at most {GameRules.DeckMaxDecoys} decoys.");
-        if (decoys.Any(d => d.Length > GameRules.DeckAnswerMaxLength))
-            throw new ValidationError(label + $"each decoy can be at most {GameRules.DeckAnswerMaxLength} characters.");
-        if (decoys.Distinct(StringComparer.Ordinal).Count() != decoys.Count)
-            throw new ValidationError(label + "decoys must all be different.");
-        if (decoys.Any(d => answers.Contains(d, StringComparer.Ordinal)))
-            throw new ValidationError(label + "a decoy cannot equal an answer.");
-
-        data["decoys"] = decoys;
-    }
-
-    // ---------- JSON helpers ----------
-
-    private static string Str(JsonElement el, string prop) =>
-        el.ValueKind == JsonValueKind.Object
-        && el.TryGetProperty(prop, out var v)
-        && v.ValueKind == JsonValueKind.String
-            ? v.GetString() ?? ""
-            : "";
-
-    private static JsonElement[] Arr(JsonElement el, string prop) =>
-        el.ValueKind == JsonValueKind.Object
-        && el.TryGetProperty(prop, out var v)
-        && v.ValueKind == JsonValueKind.Array
-            ? v.EnumerateArray().ToArray()
-            : Array.Empty<JsonElement>();
-
-    private static string Trimmed(JsonElement o) =>
-        o.ValueKind == JsonValueKind.String ? (o.GetString() ?? "").Trim() : "";
 }

@@ -13,18 +13,61 @@ public class LearnController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _me;
-    private readonly JavaRunnerService _runner;
-    private readonly FriendlyErrorService _friendly;
-    public LearnController(AppDbContext db, ICurrentUserService me,
-                           JavaRunnerService runner, FriendlyErrorService friendly)
-    { _db = db; _me = me; _runner = runner; _friendly = friendly; }
+    public LearnController(AppDbContext db, ICurrentUserService me) { _db = db; _me = me; }
 
     public record AnswerRequest(int NodeId, JsonElement Answer);
 
-    // Finds a node, whether this user may play it, and which node comes next.
-    // One shared rule (LearnRules): a node is open only when the node before it is Completed.
-    private Task<(LearnNode? node, bool unlocked, LearnNode? next)> Locate(int userId, int nodeId)
-        => LearnRules.LocateAsync(_db, userId, nodeId);
+    // The ids of every node that has at least one active question. A node with no
+    // questions is a placeholder: it cannot be played and it must not block the
+    // node behind it.
+    private async Task<HashSet<int>> PlayableNodeIdsAsync() =>
+        (await _db.NodeQuestions
+            .Where(nq => nq.Question!.IsActive)
+            .Select(nq => nq.LearnNodeId).Distinct().ToListAsync()).ToHashSet();
+
+    // Finds a node, whether this user may play it, and which playable node comes next.
+    private async Task<(LearnNode? node, bool unlocked, LearnNode? next)> Locate(int userId, int nodeId)
+    {
+        // Only published sections are part of the path, so a node in a hidden
+        // section cannot be reached by asking for its id directly.
+        var all = await _db.LearnNodes
+            .Where(n => n.LearnSection!.IsPublished)
+            .OrderBy(n => n.LearnSection!.SortOrder).ThenBy(n => n.SortOrder)
+            .ToListAsync();
+        var i = all.FindIndex(n => n.Id == nodeId);
+        if (i < 0) return (null, false, null);
+
+        var playable = await PlayableNodeIdsAsync();
+
+        // Walk back to the nearest previous node that actually has questions.
+        // Placeholder nodes with no questions do not lock the ones behind them.
+        var previous = -1;
+        for (var p = i - 1; p >= 0; p--)
+        {
+            if (playable.Contains(all[p].Id)) { previous = p; break; }
+        }
+
+        // A lesson the learner has already finished stays replayable, even if new
+        // content was inserted before it later (for example the practice node).
+        // Without this, a completed lesson can show as Completed on the path but
+        // refuse to open because its new predecessor has not been played yet.
+        var alreadyDone = await _db.UserNodeProgress.AnyAsync(p =>
+            p.UserId == userId && p.LearnNodeId == nodeId && p.Status == ProgressStatus.Completed);
+
+        var unlocked = alreadyDone || previous < 0 || await _db.UserNodeProgress.AnyAsync(p =>
+            p.UserId == userId && p.LearnNodeId == all[previous].Id && p.Status == ProgressStatus.Completed);
+
+        // "Next" means the next node the learner can actually play, not simply
+        // the next row. Otherwise a placeholder would be reported as the next
+        // lesson even though the path shows it as locked.
+        var next = all.Skip(i + 1).FirstOrDefault(n => playable.Contains(n.Id));
+        return (all[i], unlocked, next);
+    }
+
+    // Does this node have a question the learner can actually be asked? A node
+    // without one is a placeholder and cannot be played.
+    private async Task<bool> HasQuestions(int nodeId) =>
+        await _db.NodeQuestions.AnyAsync(nq => nq.LearnNodeId == nodeId && nq.Question!.IsActive);
 
     [HttpGet("path")]
     public async Task<IActionResult> GetPath()
@@ -46,21 +89,31 @@ public class LearnController : ControllerBase
             })
             .ToListAsync();
 
-        // Exactly ONE node is Unlocked: the first node that is not Completed.
-        // Every node after it stays Locked until that node is Completed (practice nodes included).
-        var foundCurrent = false;
+        // Nodes that have no questions yet are placeholders. They must not block
+        // the node after them, otherwise an unfinished placeholder would lock the
+        // rest of the path for good.
+        var withQuestions = await PlayableNodeIdsAsync();
+
+        var prevDone = true;   // the very first node starts unlocked
         var output = new List<object>();
         foreach (var s in sections)
         {
             var nodes = new List<object>();
             foreach (var n in s.Nodes)
             {
-                string status;
-                if (done.Contains(n.Id)) status = "Completed";
-                else if (!foundCurrent) { status = "Unlocked"; foundCurrent = true; }
-                else status = "Locked";
+                var isDone = done.Contains(n.Id);
+                var playable = withQuestions.Contains(n.Id);
+
+                // A node with no questions is a placeholder. It cannot be played,
+                // so it is reported as locked - otherwise the learner would be
+                // sent to a lesson that has nothing in it. It still does not
+                // block the nodes behind it.
+                var status = !playable ? "Locked"
+                           : isDone ? "Completed"
+                           : prevDone ? "Unlocked" : "Locked";
 
                 nodes.Add(new { n.Id, n.Title, n.Subtitle, n.NodeType, status, n.XpReward, n.CoinReward });
+                if (playable) prevDone = isDone;
             }
             output.Add(new { s.Id, s.Title, s.IsPublished, nodes });
         }
@@ -72,8 +125,14 @@ public class LearnController : ControllerBase
     {
         var user = await _me.GetAsync();
         var (node, unlocked, _) = await Locate(user.Id, nodeId);
-        if (node == null) return NotFound();
+        if (node == null) return NotFound(new { error = "Lesson not found." });
         if (!unlocked) return StatusCode(403, new { error = "This node is locked." });
+
+        // A node with no questions has nothing to play. The path reports it as
+        // locked, so this only answers a direct request - but it must never
+        // hand the browser an empty lesson.
+        if (!await HasQuestions(nodeId))
+            return NotFound(new { error = "This lesson has no questions yet." });
 
         // AnswerKey, Explanation and Hint are never selected here.
         var questions = await _db.NodeQuestions
@@ -105,7 +164,7 @@ public class LearnController : ControllerBase
 
         var user = await _me.GetAsync();
         var (node, unlocked, _) = await Locate(user.Id, req.NodeId);
-        if (node == null) return NotFound();
+        if (node == null) return NotFound(new { error = "Lesson not found." });
         if (!unlocked) return StatusCode(403, new { error = "This node is locked." });
 
         var inNode = await _db.NodeQuestions
@@ -113,7 +172,7 @@ public class LearnController : ControllerBase
         if (!inNode) return BadRequest(new { error = "Question is not part of this node." });
 
         var q = await _db.Questions.FindAsync(questionId);
-        if (q == null) return NotFound();
+        if (q == null) return NotFound(new { error = "Question not found." });
 
         var correct = AnswerChecker.IsCorrect(q, req.Answer);
         _db.QuestionAttempts.Add(new QuestionAttempt
@@ -127,86 +186,61 @@ public class LearnController : ControllerBase
         var praise  = key.TryGetProperty("correctMessage", out var m) ? m.GetString() : null;
         var output  = key.TryGetProperty("output", out var o) ? o.GetString() : null;
 
-        if (correct)
-            return Ok(new { correct = true, message = praise, error = (string?)null, output });
-
-        // Wrong answer: compile the learner's code to find out why.
-        var code = req.Answer.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String
-            ? c.GetString() : null;
-        string? error = null, shown = null;
-        var help = q.Explanation;
-
-        if (!string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
+        return Ok(new
         {
-            RunResult? run = null;
-            try
-            {
-                run = await _runner.CompileAndRunAsync(code);
-            }
-            catch (Exception ex)
-            {
-                // javac or java could not start: no JDK on PATH and no Java:BinPath
-                // Real cause (missing JDK) is for you, not learners
-                Console.Error.WriteLine("Java runner failed: " + ex.Message);
-                error = "We couldn't run your code right now.";
-                help = "Your code is fine. Please try again in a moment.";
-            }
-
-            if (run != null)
-            {
-                switch (run.Stage)
-                {
-                    case RunStage.CompileError:
-                        var f = await _friendly.TranslateAsync(run.StdErr, code);
-                        error = f.Line is int n ? $"Line {n}: {f.Message}" : f.Message;
-                        help = f.Help;
-                        break;
-                    case RunStage.Ok:
-                        shown = run.StdOut;   // compiles, but wrong result
-                        break;
-                    case RunStage.Busy:
-                        error = "The server is busy right now.";
-                        help = "Wait a few seconds and try again.";
-                        break;
-                    case RunStage.CompileTimedOut:
-                    case RunStage.RunTimedOut:
-                        error = "Your code took too long to run.";
-                        help = "Check for a loop that never ends.";
-                        break;
-                    case RunStage.RuntimeError:
-                        error = "Your program stopped because of an error.";
-                        help = "Read your code again and check what each line does.";
-                        break;
-                }
-            }
-        }
-
-        return Ok(new { correct = false, message = help, error, output = shown });
+            correct,
+            message = correct ? praise : q.Explanation,
+            output  = correct ? output : null
+        });
     }
 
     [HttpPost("nodes/{nodeId}/complete")]
     public async Task<IActionResult> Complete(int nodeId)
     {
-        var user = await _me.GetAsync();
+        // One completion per player at a time, so a double-click cannot pay the
+        // same lesson twice or insert the same badge twice.
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        var user = await UserRowLock.AcquireAsync(_db, _me);
+
         var (node, unlocked, next) = await Locate(user.Id, nodeId);
-        if (node == null) return NotFound();
+        if (node == null) return NotFound(new { error = "Lesson not found." });
         if (!unlocked) return StatusCode(403, new { error = "This node is locked." });
+
+        var questionIds = await _db.NodeQuestions
+            .Where(nq => nq.LearnNodeId == nodeId && nq.Question!.IsActive).Select(nq => nq.QuestionId).ToListAsync();
+        if (questionIds.Count == 0)
+            return BadRequest(new { error = "This lesson has no questions yet." });
 
         // Only answers given since the last completion count, so a replay must be played again.
         var progress = await _db.UserNodeProgress.FindAsync(user.Id, nodeId);
         var since = progress?.LastPlayedAt ?? DateTime.MinValue;
 
-        // Every node, practice included, is passed by answering every question correctly.
-        // Practice answers are checked by /questions/{id}/check, which records QuestionAttempts.
-        var questionIds = await _db.NodeQuestions
-            .Where(nq => nq.LearnNodeId == nodeId && nq.Question!.IsActive)
-            .Select(nq => nq.QuestionId).ToListAsync();
-        if (questionIds.Count == 0)
-            return BadRequest(new { error = "This node has no questions yet." });
-
         var correctIds = await _db.QuestionAttempts
             .Where(a => a.UserId == user.Id && a.LearnNodeId == nodeId && a.IsCorrect && a.CreatedAt > since)
             .Select(a => a.QuestionId).Distinct().ToListAsync();
+
+        // A double-clicked Finish button, or a retry after a dropped response,
+        // arrives with no new answers and a node that is already complete. Reply
+        // with the normal "replay" payload instead of failing or paying again.
+        if (progress?.Status == ProgressStatus.Completed && correctIds.Count == 0)
+        {
+            var ranksNow = await _db.Ranks.ToListAsync();
+            var rankNow = RankCalculator.For(user.TotalXp, ranksNow);
+            return Ok(new
+            {
+                xpBefore = user.TotalXp, xpAfter = user.TotalXp, xpEarned = 0,
+                rankBefore = rankNow.Name, rankAfter = rankNow.Name,
+                rankIcon = "/rank titles/" + rankNow.IconFile,
+                rankMinXp = rankNow.RankMinXp, rankMaxXp = rankNow.RankMaxXp,
+                coinsEarned = 0, streakBonus = 0, coinsTotal = user.Coins,
+                badgeEarned = false, firstTime = false,
+                title = node.Title,
+                streak = user.CurrentStreak,
+                nextNodeId = next?.Id,
+                outroText = node.OutroText
+            });
+        }
+
         if (questionIds.Any(id => !correctIds.Contains(id)))
             return BadRequest(new { error = "Answer every question correctly first." });
 
@@ -214,8 +248,9 @@ public class LearnController : ControllerBase
         var xpBefore = user.TotalXp;
         var rankBefore = RankCalculator.For(xpBefore, ranks);
 
-        // Rewards are only ever paid once per node. A repeat play still has to pass again,
-        // but it earns no XP and no coins, so a learner cannot farm the same lesson.
+        // Rewards are only ever paid once per node. A repeat play still has to answer
+        // every question correctly again, but it earns no XP and no coins, so a learner
+        // cannot farm the same lesson for unlimited money.
         var firstTime = progress == null || progress.Status != ProgressStatus.Completed;
         var xp = firstTime ? node.XpReward : 0;
         var coins = firstTime ? node.CoinReward : 0;
@@ -243,9 +278,27 @@ public class LearnController : ControllerBase
         progress.Status = ProgressStatus.Completed;
         progress.TimesCompleted++;
         progress.LastPlayedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
 
         var rankAfter = RankCalculator.For(user.TotalXp, ranks);
+        if (firstTime)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You finished {node.Title}. +{xp} XP, +{coins} coins.",
+                "🎉", "lesson");
+        if (streakBonus > 0)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You reached a {user.CurrentStreak}-day streak. +{streakBonus} coins.",
+                "🔥", "streak");
+        if (rankAfter.Name != rankBefore.Name)
+            NotificationService.Add(
+                _db, user.Id,
+                $"You reached the {rankAfter.Name} rank!",
+                "⭐", "rank");
+
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+
         return Ok(new
         {
             xpBefore, xpAfter = user.TotalXp, xpEarned = xp,

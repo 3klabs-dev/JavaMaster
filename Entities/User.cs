@@ -26,5 +26,6 @@ public class User
     public bool NotifSoundOn { get; set; } = true;
 
     public bool IsDeleted { get; set; }
+    public DateTime? OnboardedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

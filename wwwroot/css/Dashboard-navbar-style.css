@@ -79,6 +79,9 @@ body {
 .nav-item:nth-child(4) { --icon-size: 55; }  /* Profile  */
 .nav-item:nth-child(5) { --icon-size: 80; }  /* Lobby    */
 
+/* The secondary menu has different icons, so give them one visual size. */
+.sidebar[data-nav="secondary"] .nav-item { --icon-size: 60; }
+
 /* Icon is centered on x = 84 and the text always starts at x = 150 */
 .nav-item img {
     flex-shrink: 0;
@@ -165,6 +168,82 @@ body {
 
 .study-button:active {
     transform: scale(0.98);
+}
+
+/* Secondary sidebar buttons and coin/shop block */
+.action-btn.learn-button {
+    background-color: #8b5a9e;
+    color: #f6ebe0;
+}
+
+.action-btn.learn-button:hover {
+    background-color: #9d6bb0;
+}
+
+.action-btn.daily-challenges-button {
+    background-color: #6b3f7a;
+    color: #f6ebe0;
+}
+
+.action-btn.daily-challenges-button:hover {
+    background-color: #7d4b8f;
+}
+
+.bottom-section {
+    margin-top: auto;
+    padding: calc(24 * var(--u)) calc(52 * var(--u)) calc(40 * var(--u));
+}
+
+.coins-section {
+    display: flex;
+    flex-direction: column;
+    gap: calc(8 * var(--u));
+}
+
+.coins-label {
+    color: var(--text-cream);
+    font-size: calc(20 * var(--u));
+}
+
+.coins-amount {
+    display: flex;
+    align-items: center;
+    gap: calc(10 * var(--u));
+}
+
+.coins-amount img {
+    width: calc(40 * var(--u));
+    height: calc(40 * var(--u));
+    object-fit: contain;
+}
+
+.coins-amount span {
+    color: #f0b429;
+    font-size: calc(28 * var(--u));
+    font-weight: 700;
+}
+
+.shop-section {
+    display: flex;
+    align-items: center;
+    gap: calc(10 * var(--u));
+    margin-top: calc(18 * var(--u));
+}
+
+.shop-icon {
+    width: calc(36 * var(--u));
+    height: calc(36 * var(--u));
+    object-fit: contain;
+}
+
+.shop-button {
+    color: var(--text-cream);
+    font-size: calc(20 * var(--u));
+    text-decoration: none;
+}
+
+.shop-button:hover {
+    color: #ffffff;
 }
 
 /* ---------- Top bar (no visible bar, items float on the page) ---------- */

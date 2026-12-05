@@ -17,25 +17,25 @@ public static class GameRules
     };
 
     // Decks
-    public const int DeckNameMaxLength = 30;
-    public const int DeckMinCards = 1;
-    public const int DeckMaxCards = 50;
+    public const int DeckNameMaxLength = 40;
+    public const int DeckDescriptionMaxLength = 200;
     public const int DeckCoverCount = 6;
-    public const int DeckShareCodeLength = 6;
-    public const int DeckQuestionMaxLength = 200;
-    public const int DeckOptionMaxLength = 60;       // multiple-choice options
-    public const int DeckMatchTextMaxLength = 40;    // matching item and answer
-    public const int DeckMinPairs = 2;
-    public const int DeckMaxPairs = 8;
-    public const int DeckCodeMaxLength = 1000;
-    public const int DeckMinBlanks = 1;
-    public const int DeckMaxBlanks = 5;
-    public const int DeckAnswerMaxLength = 40;       // blank answers and decoys
-    public const int DeckMaxDecoys = 5;
-
-    public static readonly string[] DeckShareValues = { "public", "private" };
+    public static readonly int[] DeckItemOptions = { 10, 15, 20 };
     public static readonly string[] DeckQuestionTypes =
     {
-        "multiple-choice", "true-false", "matching", "fill-blank-code", "drag-drop-code"
+        "multiple-choice", "true-false", "matching",
+        "fill-blank-code", "drag-drop-code"
     };
+
+    // A deck built in the deck builder is stored as one JSON array of cards.
+    public const int DeckCardMaxCount = 100;
+    public const int DeckCardsMaxJsonLength = 200_000;
+
+    // Sharing and playing a deck.
+    public const int DeckShareCodeLength = 6;
+    public const int DeckPassAccuracy = 60;
+    public const int DeckCompletionXp = 120;
+    public const int DeckCompletionCoins = 30;
+    public const int DeckRefillCost = 3;
+    public const int DeckMaxHintsPerQuestion = 2;
 }

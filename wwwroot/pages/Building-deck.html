@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Java Master - Build Deck</title>
-<link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+<link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/Building-deck-style.css">
 </head>
@@ -31,12 +31,6 @@
         <div class="empty" id="emptyState">
             <h1>Add your first card</h1>
             <p>Click “+ Add card”, then choose a question type.</p>
-        </div>
-
-        <!-- Placeholder: the card form for the chosen type is built in the next step -->
-        <div class="card-area" id="cardArea" hidden>
-            <h2 id="cardAreaTitle"></h2>
-            <p>The question form for this type goes here.</p>
         </div>
 
         <div class="mc-form" id="mcForm" hidden>
@@ -229,7 +223,7 @@ const TYPES = [
     { id: 'drag-drop-code',  label: 'Drag and drop code',      chip: 'Drag and Drop Code',      icon: '⠿',  color: '#ef476f', desc: 'Players arrange code pieces into the correct order.' }
 ];
 
-/* ---------- State (kept in memory only) ---------- */
+/* ---------- State (saved when the deck is published) ---------- */
 const $ = id => document.getElementById(id);
 let current = null;      // type used for the card being built
 let picked = null;       // type highlighted in the pop-up, not applied yet
@@ -248,8 +242,6 @@ function renderType() {
     const isCode = current === 'fill-blank-code' || current === 'drag-drop-code';
     $('fbForm').hidden = !isCode;
     if (isCode) { applyFbMode(); drawGuides(); }
-    $('cardArea').hidden = !t || ['multiple-choice', 'true-false', 'matching', 'fill-blank-code', 'drag-drop-code'].includes(current);
-    if (t) $('cardAreaTitle').textContent = t.chip + ' card';
 }
 
 /* ---------- Pop-up ---------- */
@@ -339,7 +331,7 @@ $('deckTitle').addEventListener('blur', e => {
 });
 
 /* ---------- Multiple choice cards ---------- */
-// Kept in memory only: nothing is sent to the server yet, so a refresh clears the cards.
+// Cards stay in memory while editing, then save with the deck on Publish.
 const MAX_OPT = 60;
 const cards = [];
 let nextId = 1;
@@ -1374,13 +1366,12 @@ $('saveCardBtn').addEventListener('click', saveCard);
 document.addEventListener('click', e => {
     if (confirmId !== null && !e.target.closest('.confirm') && !e.target.closest('.icon-del')) closeConfirm();
 });
-// Cards are not stored anywhere yet, so warn before the page is left with cards in it.
+// Warn before leaving with cards that have not been published yet.
 window.addEventListener('beforeunload', e => {
     if (hasUnsaved()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 /* ---------- Step 6 and 8: Create a deck screen, publishing and "Deck created!" ---------- */
-const PUBLISH_MIN_CARDS = 1;     // cards needed before Publish turns on
 const MAX_DECK_NAME = 30;
 const PUB_COVERS = [
     'Pixel art picnic scene by a river with a white rabbit at a wooden table',
@@ -1397,11 +1388,11 @@ let galPending = null;    // cover picked in the gallery, not saved yet
 let pubShare = 'public';  // 'public' or 'private'
 
 function syncPublish() {
-    const ok = cards.length >= PUBLISH_MIN_CARDS;
+    const ok = cards.length >= MIN_CARDS;
     const verb = published ? 'Save' : 'Publish';
     $('publishBtn').textContent = verb;
     $('publishBtn').disabled = !ok;
-    $('publishBtn').title = ok ? (published ? 'Save your changes' : 'Publish this deck') : 'Add at least ' + PUBLISH_MIN_CARDS + ' card' + (PUBLISH_MIN_CARDS > 1 ? 's' : '') + ' to ' + verb.toLowerCase();
+    $('publishBtn').title = ok ? (published ? 'Save your changes' : 'Publish this deck') : 'Add at least ' + MIN_CARDS + ' card' + (MIN_CARDS > 1 ? 's' : '') + ' to ' + verb.toLowerCase();
 }
 
 // Items and types are read from the cards, so they cannot be edited here
@@ -1511,9 +1502,19 @@ let currentDeckId = null;   // set at the first publish, so a later Save updates
 
 /* publishing */
 async function publishDeck(details) {
+    // The server stores the deck and its cards, so it survives a refresh and a
+    // shared link works in any browser. A later Save updates the same deck.
+    const payload = {
+        name: details.name,
+        cover: details.cover,
+        share: details.share,
+        cards: details.cards
+    };
+
     const saved = currentDeckId === null
-        ? await JM.createDeck(details)
-        : await JM.updateDeck(currentDeckId, details);
+        ? await api('/decks', { method: 'POST', body: JSON.stringify(payload) })
+        : await api('/decks/' + encodeURIComponent(currentDeckId), { method: 'PATCH', body: JSON.stringify(payload) });
+
     currentDeckId = saved.id;
 }
 
@@ -1636,49 +1637,55 @@ document.addEventListener('keydown', e => {
 });
 
 
-/* ---------- Edit an existing deck: Building-deck.html?id=<deck id> ---------- */
-async function loadForEdit() {
+/* ---------- Editing an existing deck (?id=) ---------- */
+async function loadExistingDeck() {
     const id = new URLSearchParams(location.search).get('id');
-    if (!id) return;   // no id: a new deck, as before
-    if (!/^\d+$/.test(id)) { location.replace('/pages/Lobby.html'); return; }
-    try {
-        const deck = await JM.deck(id);
-        currentDeckId = deck.id;
+    if (!id) return;
 
-        cards.length = 0;
-        deck.cards.forEach(c => cards.push(Object.assign({ id: nextId++ }, c)));
+    try {
+        const deck = await api('/decks/' + encodeURIComponent(id));
+        currentDeckId = deck.id;
+        published = true;
+        pubCover = deck.cover;
+        pubShare = deck.share === 'private' ? 'private' : 'public';
 
         $('deckTitle').value = deck.name;
-        $('pubName').value = deck.name;
+        cards.length = 0;
+        (deck.cards || []).forEach(card => {
+            cards.push(card);
+            if (typeof card.id === 'number' && card.id >= nextId) nextId = card.id + 1;
+        });
+
+        // The publish screen starts with the saved values.
+        $('pubName').value = deck.name.slice(0, MAX_DECK_NAME);
         updateCount();
-
-        pubCover = deck.cover;
-        $('pubCoverImg').src = '/cover/cover ' + pubCover + '.jpg';
-        $('pubCoverImg').alt = PUB_COVERS[pubCover - 1];
-        $('pubCoverImg').hidden = false;
-        $('pubCoverBtn').classList.add('has-img');
-        $('pubCoverLabel').textContent = 'Change cover image';
-        setShare(deck.share === 'private' ? 'private' : 'public');
-
-        published = true;   // the top button now says Save
-        renderCards();
-        syncPubBtn();
-        savedSnapshot = snapshot();   // nothing changed yet, so leaving the page does not warn
+        setShare(pubShare);
+        if (pubCover) {
+            $('pubCoverImg').src = '/cover/cover ' + pubCover + '.jpg';
+            $('pubCoverImg').alt = PUB_COVERS[pubCover - 1] || '';
+            $('pubCoverImg').hidden = false;
+            $('pubCoverBtn').classList.add('has-img');
+            $('pubCoverLabel').textContent = 'Change cover image';
+        }
+        savedSnapshot = snapshot();
     } catch (e) {
-        location.replace('/pages/Lobby.html');   // deck not found, or not yours
+        console.error('Could not load the deck', e);
     }
 }
 
 /* ---------- Init ---------- */
-loadForEdit();   // starts loading; the rest of Init below runs while it waits
-buildOptions();
-syncForm();
-buildTf();
-syncTf();
-resetMt();
-resetFb();
-renderType();
-renderCards();
+(async function init() {
+    await loadExistingDeck();
+    buildOptions();
+    syncForm();
+    buildTf();
+    syncTf();
+    resetMt();
+    resetFb();
+    renderType();
+    renderCards();
+    syncPublish();
+})();
 </script>
 </body>
 </html>

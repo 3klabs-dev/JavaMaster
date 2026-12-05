@@ -5,56 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Java Master - Progress</title>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+    <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Progress-style.css">
 </head>
 <body>
 
     <!-- Sidebar Navigation -->
-    <nav class="sidebar">
-        <!-- Logo -->
-        <div class="logo-section">
-            <img src="/logo/horizontal-logo-javamaster.png" alt="Java Master logo" class="logo">
-        </div>
-
-        <!-- Navigation Links -->
-        <div class="nav-sections">
-            <a href="Home.html" class="nav-item">
-                <img src="/icons/home.png" alt="Home">
-                Home
-            </a>
-
-            <a href="Learn.html" class="nav-item">
-                <img src="/icons/toga cap.png" alt="Learn">
-                Learn
-            </a>
-
-            <!-- ACTIVE: this is the Progress page, so only Progress has "active" -->
-            <a href="Progress.html" class="nav-item active">
-                <img src="/icons/coffee.png" alt="Progress">
-                Progress
-            </a>
-
-            <a href="Profile.html" class="nav-item">
-                <img src="/icons/profile.png" alt="Profile">
-                Profile
-            </a>
-
-            <a href="Lobby.html" class="nav-item">
-                <img src="/icons/lobby.png" alt="Lobby">
-                Lobby
-            </a>
-        </div>
-
-        <!-- Study Button -->
-        <div class="action-buttons">
-            <a href="Study.html" class="action-btn study-button">
-                <img src="/icons/game console.png" alt="Study">
-                Study
-            </a>
-        </div>
-    </nav>
+    <nav class="sidebar" data-nav="main" data-active="progress"></nav>
+<script src="/js/sidebar.js"></script>
 
     <!-- Top Bar (no visible bar: just the bell and profile floating on the page) -->
     <div class="top-navbar">
@@ -101,7 +60,7 @@
         <h1 class="page-title">Progress</h1>
 
         <section class="streak-card" id="streakCard">
-            <img id="coffeeIcon" src="/images/cup no streak.png" alt="cup of coffee" class="coffee-icon">
+            <img id="coffeeIcon" src="/images/cup no streak.webp" alt="cup of coffee" class="coffee-icon" decoding="async">
 
             <h2 class="streak-title">Streak<br>days</h2>
 
@@ -110,6 +69,7 @@
                 <span class="streak-number" id="streakNumber">0</span>
             </div>
 
+            <!-- Streak Repair pill: 4 states set by JS (alive / ready / shop / late) -->
             <button type="button" class="repair-pill" id="repairPill" data-state="loading">
                 <img src="/icons/kettle.png" alt="streak repair" class="repair-icon">
                 <span class="repair-count" id="repairCount">-</span>
@@ -127,8 +87,8 @@
                 <span id="statusText">Play today to start your streak.</span>
             </p>
 
-            <!-- same hooks as sidebar Study button: href + .study-button -->
-            <a href="Study.html" class="study-today-btn study-button" id="studyTodayBtn">
+            <!-- The same hooks as the sidebar Study button: href + .study-button -->
+            <a href="Learn.html" class="study-today-btn study-button" id="studyTodayBtn">
                 <img src="/icons/game console.png" alt="">
                 Study today
             </a>
@@ -184,62 +144,52 @@
     <script src="/js/api.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/coins-sync.js"></script>
+    <script src="/js/profile-dropdown.js"></script>
     <script src="/js/study-modal.js"></script>
     <script>
-        // Dropdown functionality
-        const profileButton = document.getElementById('profileButton');
-        const dropdownMenu = document.getElementById('dropdownMenu');
-        const dropdownIcon = profileButton.querySelector('.dropdown-icon');
-
-        profileButton.addEventListener('click', function(e) {
-            e.stopPropagation();
-            dropdownMenu.classList.toggle('active');
-            dropdownIcon.classList.toggle('rotated');
-        });
-
-        document.addEventListener('click', function(e) {
-            if (!e.target.closest('.profile-button') && !e.target.closest('.dropdown-menu')) {
-                dropdownMenu.classList.remove('active');
-                dropdownIcon.classList.remove('rotated');
-            }
-        });
-
-        // Load the saved profile avatar from localStorage
-        function loadNavbarAvatar() {
-            const savedAvatar = localStorage.getItem('profileAvatar') || '/avatars/Avatar 1.png';
-            const navbarAvatarElement = document.getElementById('navbarAvatar');
-
-            if (navbarAvatarElement) {
-                navbarAvatarElement.src = savedAvatar;
-            }
-        }
-
-        loadNavbarAvatar();
 
         window.addEventListener('storage', function(e) {
-            if (e.key === 'profileAvatar') {
-                loadNavbarAvatar();
+            if (e.key === 'coins') {
+                loadCoinsDisplay();
             }
         });
 
-        // ---------- Progress numbers come from the server ----------
-        let repairInfo = null;   // stays null until /api/me answers, so the pill shows "-"
+        // Player data comes from the server. /api/me is the only place it is
+        // read from, so this page can never disagree with the API.
+        let streakDays = 0;
+        let totalXP = 0;
+        let rankInfo = { name: 'Starter', minXp: 0, maxXp: 300, icon: '/rank titles/starter.png' };
+        let activeToday = false;
+        let serverToday = null;        // yyyy-MM-dd in Philippine time
+        let secondsUntilReset = null;  // until the next streak day
+        let streakGoal = 7;            // the next milestone the bar fills toward
+        let resetAt = 0;
 
         const WEEK_DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
         const MILESTONES = [7, 14, 30, 60, 100];
 
-        function renderWeek(streak, playedToday, serverToday) {
-            // weekday of the SERVER date, Mon = 0 ... Sun = 6
-            const todayIdx = (new Date(serverToday + 'T00:00:00Z').getUTCDay() + 6) % 7;
+        function getCurrentRank() {
+            return { name: rankInfo.name, xpRange: [rankInfo.minXp, rankInfo.maxXp], iconPath: rankInfo.icon };
+        }
+
+        function renderWeek(streak, playedToday, today) {
+            const box = document.getElementById('weekTracker');
+            if (!today) { box.innerHTML = ''; return; }
+            const parsed = new Date(today + 'T00:00:00Z');
+            if (isNaN(parsed)) { box.innerHTML = ''; return; }
+
+            // Weekday of the SERVER date, Mon = 0 ... Sun = 6
+            const todayIdx = (parsed.getUTCDay() + 6) % 7;
             const lastDone = playedToday ? todayIdx : todayIdx - 1;
             const firstDone = lastDone - streak + 1;
-            const box = document.getElementById('weekTracker');
+
             box.innerHTML = '';
             ['M','T','W','T','F','S','S'].forEach(function(letter, i) {
                 let state = '';
                 if (streak > 0 && i >= firstDone && i <= lastDone) state = 'done';
                 if (i === todayIdx) state = playedToday ? 'today-done' : 'today';
                 else if (playedToday && i === todayIdx + 1) state = 'next';
+
                 const dot = document.createElement('span');
                 dot.className = 'day-dot ' + state;
                 dot.setAttribute('role', 'listitem');
@@ -250,8 +200,6 @@
             });
         }
 
-        let resetAt = 0;
-
         function updateTimer() {
             const el = document.getElementById('timerText');
             if (!resetAt) { el.textContent = ''; return; }
@@ -260,58 +208,67 @@
         }
         setInterval(updateTimer, 30000);
 
-        function renderProgress(me) {
-            // CHANGE THIS LINE if API names the field differently
-            const playedToday = !!me.activeToday;
-            repairInfo = readRepairInfo(me);
+        function updateCoffeeIcon() {
+            const coffeeIcon = document.getElementById('coffeeIcon');
 
-            // Streak: goal = next milestone
-            const goal = MILESTONES.find(m => m > me.streak) || me.streak;
+            // Steaming cup once today is counted, cold cup before that.
+            if (activeToday || streakDays > 0) {
+                coffeeIcon.src = '/images/coffee streak.webp';
+            } else {
+                coffeeIcon.src = '/images/cup no streak.webp';
+            }
+        }
+
+        function updateUI() {
+            const currentLevel = getCurrentRank();
+            const xpProgress = ((totalXP - currentLevel.xpRange[0]) / (currentLevel.xpRange[1] - currentLevel.xpRange[0])) * 100;
+
+            // Streak: the bar fills toward the next milestone (7, 14, 30, 60, 100)
+            streakGoal = MILESTONES.find(m => m > streakDays) || streakDays || 7;
             const streakFill = document.getElementById('streakProgress');
-            document.getElementById('streakNumber').textContent = me.streak;
-            document.getElementById('streakLabel').textContent = `${me.streak} / ${goal} days`;
-            streakFill.style.width = (me.streak / goal * 100) + '%';
-            streakFill.classList.toggle('started', me.streak > 0);
+            document.getElementById('streakNumber').textContent = streakDays;
+            document.getElementById('streakLabel').textContent = `${streakDays} / ${streakGoal} days`;
+            streakFill.style.width = (streakDays / streakGoal * 100) + '%';
+            streakFill.classList.toggle('started', streakDays > 0);
 
-            // State: played today vs not
-            document.getElementById('streakCard').classList.toggle('is-played', playedToday);
-            document.getElementById('coffeeIcon').src =
-                playedToday ? '/images/coffee streak.gif' : '/images/cup no streak.png';
-            document.getElementById('statusIcon').textContent = playedToday ? '✓' : '';
-            document.getElementById('statusText').textContent = playedToday
-                ? `Counted today. Come back tomorrow to reach day ${me.streak + 1}.`
-                : repairInfo.canRepair
+            // Played today vs not
+            document.getElementById('streakCard').classList.toggle('is-played', activeToday);
+            updateCoffeeIcon();
+            document.getElementById('statusIcon').textContent = activeToday ? '✓' : '';
+            document.getElementById('statusText').textContent = activeToday
+                ? `Counted today. Come back tomorrow to reach day ${streakDays + 1}.`
+                : (repairInfo && repairInfo.canRepair)
                     ? `Use a streak repair to bring back your ${repairInfo.lostStreak}-day streak.`
-                    : me.streak > 0
-                        ? `Play today to keep your streak and reach day ${me.streak + 1}.`
+                    : streakDays > 0
+                        ? `Play today to keep your streak and reach day ${streakDays + 1}.`
                         : 'Play today to start your streak.';
 
-            renderWeek(me.streak, playedToday, me.serverToday);
-            resetAt = me.secondsUntilReset != null ? Date.now() + me.secondsUntilReset * 1000 : 0;
+            renderWeek(streakDays, activeToday, serverToday);
+            resetAt = secondsUntilReset != null ? Date.now() + secondsUntilReset * 1000 : 0;
             updateTimer();
 
-            // Rank and XP (unchanged)
-            const topRank = me.rank.maxXp >= 999999;
-            const span = me.rank.maxXp - me.rank.minXp;
-            const rankPercent = topRank ? 100 : Math.min(100, Math.max(0, (me.totalXp - me.rank.minXp) / span * 100));
-            const xpFill = document.getElementById('xpProgress');
-            document.getElementById('levelTitle').textContent = me.rank.name;
-            document.getElementById('levelXP').textContent =
-                topRank ? `${me.totalXp} XP` : `${me.totalXp}/${me.rank.maxXp} XP`;
-            xpFill.style.width = rankPercent + '%';
-            xpFill.classList.toggle('started', me.totalXp > 0);
-            document.getElementById('rankIcon').src = me.rank.icon;
-
             updateRepairPill();
+
+            // Rank: name ("Starter"), XP pill ("50/180 XP"), XP bar and rank icon
+            const xpFill = document.getElementById('xpProgress');
+            document.getElementById('levelTitle').textContent = currentLevel.name;
+            document.getElementById('levelXP').textContent = `${totalXP}/${currentLevel.xpRange[1]} XP`;
+            xpFill.style.width = Math.min(xpProgress, 100) + '%';
+            xpFill.classList.toggle('started', totalXP > 0);
+
+            document.getElementById('rankIcon').src = currentLevel.iconPath;
         }
 
         // ---------- Streak Repair (numbers come from the server, like Home and Shop) ----------
+        let repairInfo = null;   // stays null until /api/me answers, so the page shows "-"
+
+        // Reads /api/me. If your server names these fields differently, change them ONLY here.
         function readRepairInfo(me) {
             return {
                 repairs:    me.inventory.STREAK_REPAIR ?? 0,   // same number as Home and Shop
-                lostStreak: me.lostStreak ?? 0,                // the streak that was broken (the "3")
+                lostStreak: me.lostStreak ?? 0,                // the streak that was broken (the "14")
                 canRepair:  !!me.canRepairStreak,              // missed exactly one day AND owns 1+
-                missedDays: me.missedDays ?? 0
+                missedDays: me.missedDays ?? (me.canRepairStreak ? 1 : 0)
             };
         }
 
@@ -328,10 +285,11 @@
         function updateRepairPill() {
             const state = getRepairState();
             const count = repairInfo ? repairInfo.repairs : '-';
-            document.getElementById('repairPill').dataset.state = state;
+            const pill = document.getElementById('repairPill');
+            pill.dataset.state = state;
             document.getElementById('repairCount').textContent = count;
-            document.getElementById('repairPill').title = `Streak repairs: ${count}`;
-            document.getElementById('repairPill').setAttribute('aria-label',
+            pill.title = `Streak repairs: ${count}`;
+            pill.setAttribute('aria-label',
                 state === 'ready'
                     ? `Use a Streak Repair to bring back your ${repairInfo.lostStreak}-day streak, ${count} owned`
                     : `Streak Repair, ${count} owned`);
@@ -385,8 +343,8 @@
                 const k = duration ? Math.min((now - start) / duration, 1) : 1;
                 const n = Math.round(target * k);
                 number.textContent = n;
-                label.textContent = `${n} / ${goal} days`;
-                fill.style.width = (n / goal * 100) + '%';
+                label.textContent = `${n} / ${streakGoal} days`;
+                fill.style.width = (n / streakGoal * 100) + '%';
                 if (k < 1) {
                     requestAnimationFrame(tick);
                 } else {
@@ -398,34 +356,31 @@
 
         async function useStreakRepair() {
             const restored = repairInfo.lostStreak;
-            let me;
             try {
                 // The server checks the inventory, removes 1 Streak Repair and restores the streak
                 await api('/streak/repair', { method: 'POST' });
-                me = await JM.me();
             } catch (e) {
                 showToast(e.message, 'info');
                 return;
             }
 
-            repairInfo = readRepairInfo(me);
-            updateRepairPill();                                              // count goes 5 -> 4, pill goes dim
-            document.getElementById('coffeeIcon').src = '/images/coffee streak.gif';   // the cup fills again
+            // Read the streak back from the server rather than assuming it.
+            const me = await JM.me();
+            streakDays  = me.streak ?? 0;
+            totalXP     = me.totalXp ?? 0;
+            activeToday = !!me.activeToday;
+            serverToday = me.serverToday ?? serverToday;
+            secondsUntilReset = me.secondsUntilReset ?? secondsUntilReset;
+            repairInfo  = readRepairInfo(me);
+            updateRepairPill();
 
             animateStreak(restored, function() {
-                renderProgress(me);
-                showToast(`You used 1 streak repair. Your ${restored}-day streak is safe. ${repairInfo.repairs} ${repairInfo.repairs === 1 ? 'repair' : 'repairs'} left.`, 'repair', 'Streak Restored');
+                updateUI();
+                showToast(
+                    `You used 1 streak repair. Your ${restored}-day streak is safe. ` +
+                    `${repairInfo.repairs} ${repairInfo.repairs === 1 ? 'repair' : 'repairs'} left.`,
+                    'repair', 'Streak Restored');
             });
-        }
-
-        async function loadProgress() {
-            try {
-                const me = await JM.me();
-                renderProgress(me);
-                NotificationManager.notifyStreakRepair(me);   // bell message when a repair is possible
-            } catch (e) {
-                console.error('Could not load progress', e);
-            }
         }
 
         document.getElementById('repairPill').addEventListener('click', function() {
@@ -452,33 +407,43 @@
             if (e.key === 'Escape') closeRepairDialog();
         });
 
-        // Refresh when the player comes back with the Back button (e.g. after buying in the Shop)
-        window.addEventListener('pageshow', function(e) { if (e.persisted) loadProgress(); });
+        // The server keeps the streak. Reading it from the API means this page
+        // can never award a streak bonus the server did not award, and can never
+        // show a streak the server has already lost.
+        async function loadPlayer() {
+            try {
+                const me = await JM.me();
+                streakDays  = me.streak ?? 0;
+                totalXP     = me.totalXp ?? 0;
+                activeToday = !!me.activeToday;
+                serverToday = me.serverToday ?? null;
+                secondsUntilReset = me.secondsUntilReset ?? null;
+                if (me.rank) {
+                    rankInfo = {
+                        name:  me.rank.name,
+                        minXp: me.rank.minXp ?? 0,
+                        maxXp: me.rank.maxXp ?? 0,
+                        icon:  me.rank.icon || rankInfo.icon
+                    };
+                }
+                repairInfo = readRepairInfo(me);
+            } catch (e) {
+                console.error('Could not load the player from the server', e);
+            }
+            updateUI();
+            updateRepairPill();
+        }
 
-        loadProgress();
-
-        // Study today opens the same mode popup as the sidebar Study button
-        document.getElementById('studyTodayBtn').addEventListener('click', function(e) {
-            e.preventDefault();
-            if (document.querySelector('.study-overlay.active')) return;   // already open
-            const sidebarStudy = document.querySelector('.sidebar .study-button');
-            if (sidebarStudy) sidebarStudy.click();
+        // Coming back from a lesson should show the numbers the server has now.
+        window.addEventListener('pageshow', function(e) {
+            if (e.persisted) loadPlayer();
         });
+
+        loadPlayer();
 
         // Initialize notification badge
         NotificationManager.updateBadge();
 
-        // Logout functionality - clear session data before redirect
-        const logoutBtn = document.getElementById('logoutBtn');
-
-        if (logoutBtn) {
-            logoutBtn.addEventListener('click', function() {
-                // Clear login session data
-                localStorage.removeItem('loggedInUsername');
-                localStorage.removeItem('loggedInPassword');
-                // The link will naturally redirect; no need to prevent default
-            });
-        }
     </script>
 </body>
 </html>

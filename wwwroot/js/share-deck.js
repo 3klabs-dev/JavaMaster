@@ -10,15 +10,8 @@
 (function () {
     'use strict';
 
-    const MAX_TYPE_CHIPS = 2;   // more types than this show as "+3"
+    const { MAX_TYPE_CHIPS, TYPE_LABELS, el } = window.JMDeck;
     const COPIED_MS = 2000;     // how long "Code copied!" stays on the button
-    const TYPE_LABELS = {
-        'multiple-choice': 'Multiple Choice',
-        'true-false': 'True or False',
-        'matching': 'Matching Type',
-        'fill-blank-code': 'Fill in the Blanks Code',
-        'drag-drop-code': 'Drag and Drop Code'
-    };
 
     const GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>';
     const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -208,13 +201,6 @@
     let opener = null;     // where focus goes back to when the window closes
     let copyTimer = null;
     let loading = false;
-
-    function el(tag, cls, text) {
-        const node = document.createElement(tag);
-        if (cls) node.className = cls;
-        if (text !== undefined) node.textContent = text;   // text only, so a deck name can never run as code
-        return node;
-    }
 
     async function copyText(text) {
         try {
@@ -416,7 +402,6 @@
     }
 
 /* ---------- Publish a Deck window ---------- */
-    let pubHasDecks = false;   // true when the user has any deck, Public or not
     let pubDecks = [];
     let pubPicked = null;   // id of the deck chosen in the list
 
@@ -457,14 +442,10 @@
         ui.pubSub.hidden = !pubDecks.length;   // the hint only shows when there are decks to pick
         if (!pubDecks.length) {
             const empty = el('p', 'jms-pub-empty');
-            if (pubHasDecks) {
-                empty.textContent = 'No public decks yet. Only Public decks show up here.';
-            } else {
-                empty.append('You have no decks yet. ');
-                const a = el('a', '', 'Create your first deck');
-                a.href = '/pages/Loading-screen.html';
-                empty.appendChild(a);
-            }
+            empty.append('You have no decks yet. ');
+            const a = el('a', '', 'Create your first deck');
+            a.href = '/pages/Building-deck.html';
+            empty.appendChild(a);
             ui.pubList.appendChild(empty);
         } else {
             pubDecks.forEach(d => ui.pubList.appendChild(pubItem(d)));
@@ -472,9 +453,20 @@
         markPicked();
     }
 
-    function onPublishGo() {
+    async function onPublishGo() {
         const d = pubDecks.find(x => x.id === pubPicked);
         if (!d || ui.pubGo.disabled) return;
+        ui.pubGo.disabled = true;
+        try {
+            if (d.share !== 'public') {
+                await JM.setDeckShare(d.id, 'public');
+                d.share = 'public';
+            }
+        } catch (e) {
+            ui.pubMsg.textContent = e.message || 'Could not publish this deck. Try again.';
+            ui.pubGo.disabled = false;
+            return;
+        }
         deck = d;
         clearTimeout(copyTimer);
         ui.codeText.textContent = d.shareCode;
@@ -498,8 +490,7 @@
         }
         if (!Array.isArray(list)) return false;
         if (!root) build();
-        pubHasDecks = list.length > 0;
-                pubDecks = list.filter(d => d.share === 'public');
+        pubDecks = list;
         fillPublish();
         showView('publish');
         root.hidden = false;

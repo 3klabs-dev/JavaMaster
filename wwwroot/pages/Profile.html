@@ -5,55 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Java Master - Profile</title>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+    <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Profile-style.css">
 </head>
 <body>
     <!-- Sidebar Navigation -->
-    <nav class="sidebar">
-        <!-- Logo -->
-        <div class="logo-section">
-            <img src="/logo/horizontal-logo-javamaster.png" alt="Java Master logo" class="logo">
-        </div>
-
-        <!-- Navigation Links -->
-        <div class="nav-sections">
-            <a href="Home.html" class="nav-item">
-                <img src="/icons/home.png" alt="Home">
-                Home
-            </a>
-
-            <a href="Learn.html" class="nav-item">
-                <img src="/icons/toga cap.png" alt="Learn">
-                Learn
-            </a>
-
-            <a href="Progress.html" class="nav-item">
-                <img src="/icons/coffee.png" alt="Progress">
-                Progress
-            </a>
-
-            <!-- ACTIVE: this is the Profile page, so only Profile has "active" -->
-            <a href="Profile.html" class="nav-item active">
-                <img src="/icons/profile.png" alt="Profile">
-                Profile
-            </a>
-
-            <a href="Lobby.html" class="nav-item">
-                <img src="/icons/lobby.png" alt="Lobby">
-                Lobby
-            </a>
-        </div>
-
-        <!-- Study Button -->
-        <div class="action-buttons">
-            <a href="Study.html" class="action-btn study-button">
-                <img src="/icons/game console.png" alt="Study">
-                Study
-            </a>
-        </div>
-    </nav>
+    <nav class="sidebar" data-nav="main" data-active="profile"></nav>
+<script src="/js/sidebar.js"></script>
 
     <!-- Top Bar (no visible bar: just the bell and profile floating on the page) -->
     <div class="top-navbar">
@@ -148,7 +107,7 @@
                 </div>
 
                 <div class="stat-card streak-card">
-                    <img class="stat-icon" src="/images/coffee no smoke.png" alt="coffee icon">
+                    <img class="stat-icon" src="/images/coffee no smoke.webp" alt="coffee icon">
                     <div class="stat-value" id="bestStreak">0 Days</div>
                     <div class="stat-label">Best Streak</div>
                 </div>
@@ -213,15 +172,15 @@
             </div>
 
             <div class="avatar-grid" id="avatarGrid">
-                <div class="avatar-option" data-avatar="avatars/Avatar 1.png"><img src="/avatars/Avatar 1.png" alt="Avatar 1"></div>
-                <div class="avatar-option" data-avatar="avatars/Avatar 2.png"><img src="/avatars/Avatar 2.png" alt="Avatar 2"></div>
-                <div class="avatar-option" data-avatar="avatars/Avatar 3.png"><img src="/avatars/Avatar 3.png" alt="Avatar 3"></div>
-                <div class="avatar-option" data-avatar="avatars/Avatar 4.png"><img src="/avatars/Avatar 4.png" alt="Avatar 4"></div>
-                <div class="avatar-option" data-avatar="avatars/Avatar 5.png"><img src="/avatars/Avatar 5.png" alt="Avatar 5"></div>
-                <div class="avatar-option" data-avatar="avatars/Avatar 6.png"><img src="/avatars/Avatar 6.png" alt="Avatar 6"></div>
-                <div class="avatar-option" data-avatar="avatars/Avatar 7.png"><img src="/avatars/Avatar 7.png" alt="Avatar 7"></div>
-                <div class="avatar-option" data-avatar="avatars/Avatar 8.png"><img src="/avatars/Avatar 8.png" alt="Avatar 8"></div>
-                <div class="avatar-option" data-avatar="avatars/Avatar 9.png"><img src="/avatars/Avatar 9.png" alt="Avatar 9"></div>
+                <div class="avatar-option" data-avatar="/avatars/Avatar 1.png"><img src="/avatars/Avatar 1.png" alt="Avatar 1"></div>
+                <div class="avatar-option" data-avatar="/avatars/Avatar 2.png"><img src="/avatars/Avatar 2.png" alt="Avatar 2"></div>
+                <div class="avatar-option" data-avatar="/avatars/Avatar 3.png"><img src="/avatars/Avatar 3.png" alt="Avatar 3"></div>
+                <div class="avatar-option" data-avatar="/avatars/Avatar 4.png"><img src="/avatars/Avatar 4.png" alt="Avatar 4"></div>
+                <div class="avatar-option" data-avatar="/avatars/Avatar 5.png"><img src="/avatars/Avatar 5.png" alt="Avatar 5"></div>
+                <div class="avatar-option" data-avatar="/avatars/Avatar 6.png"><img src="/avatars/Avatar 6.png" alt="Avatar 6"></div>
+                <div class="avatar-option" data-avatar="/avatars/Avatar 7.png"><img src="/avatars/Avatar 7.png" alt="Avatar 7"></div>
+                <div class="avatar-option" data-avatar="/avatars/Avatar 8.png"><img src="/avatars/Avatar 8.png" alt="Avatar 8"></div>
+                <div class="avatar-option" data-avatar="/avatars/Avatar 9.png"><img src="/avatars/Avatar 9.png" alt="Avatar 9"></div>
             </div>
 
             <div class="modal-buttons">
@@ -234,27 +193,8 @@
     <script src="/js/badge-manager.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/profile-dropdown.js"></script>
-    <script src="/js/edit-profile.js"></script>
+    <script src="/js/api.js"></script>
+  <script src="/js/edit-profile.js"></script>
     <script src="/js/study-modal.js"></script>
-    <script>
-    /* Rank, badges and best streak come from the server (same numbers as Home and Progress) */
-    async function loadProfileStats() {
-        try {
-            const res = await fetch('/api/me');
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const me = await res.json();
-
-            document.getElementById('rankTitle').textContent = me.rank.name;
-            document.getElementById('rankIconProfile').src = me.rank.icon;
-            document.getElementById('badgeCount').textContent = me.badges ?? 0;
-            const best = Math.max(me.longestStreak ?? 0, me.streak ?? 0);
-            document.getElementById('bestStreak').textContent = best + (best === 1 ? ' Day' : ' Days');
-        } catch (e) {
-            console.error('Could not load profile stats', e);
-        }
-    }
-    window.addEventListener('load', loadProfileStats);   // runs after badge-manager.js, so the server wins
-    window.addEventListener('pageshow', e => { if (e.persisted) loadProfileStats(); });
-    </script>
 </body>
 </html>

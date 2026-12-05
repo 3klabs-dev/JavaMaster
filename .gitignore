@@ -480,3 +480,11 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+## Java Master local files
+*.log
+# a local copy of the connection string
+appsettings.Local.json
+*.db
+*.db-shm
+*.db-wal

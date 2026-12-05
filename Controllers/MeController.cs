@@ -36,17 +36,16 @@ public class MeController : ControllerBase
             .Select(i => new { i.ShopItem!.Code, i.Quantity })
             .ToListAsync();
         var repairs = inventory.FirstOrDefault(i => i.Code == "STREAK_REPAIR")?.Quantity ?? 0;
-        var badgeCount = await _db.UserBadges.CountAsync(b => b.UserId == user.Id);
 
         // Badges earned by finishing lessons for the first time
         var badges = await _db.UserBadges.CountAsync(x => x.UserId == user.Id);
 
-        // Streak days are counted in Philippine time (UTC+8)
-        // Streak days are counted in Philippine time (UTC+8)
+        // Streak days are counted in the configured app timezone.
         var today = StreakService.Today();
 
-        // seconds until the next Philippine midnight (streak day rolls over)
-        var nextMidnightUtc = today.AddDays(1).ToDateTime(TimeOnly.MinValue).AddHours(-8);
+        // Seconds until the next app-timezone midnight, so the Progress
+        // countdown does not depend on the browser's timezone.
+        var nextMidnightUtc = StreakService.NextMidnightUtc(today);
         var secondsUntilReset = (int)Math.Max(0, (nextMidnightUtc - DateTime.UtcNow).TotalSeconds);
 
         var last = user.LastActivityDate;
@@ -57,6 +56,23 @@ public class MeController : ControllerBase
         if (last != null && user.CurrentStreak > 0 && last < today.AddDays(-1))
             missedDays = today.DayNumber - last.Value.DayNumber - 1;
 
+        var canRepairStreak = missedDays == 1 && repairs > 0;
+        if (canRepairStreak)
+        {
+            // Put one repair reminder in the bell per app-timezone day.
+            var todayStartUtc = StreakService.NextMidnightUtc(today.AddDays(-1));
+            var alreadyNotified = await _db.Notifications.AnyAsync(n =>
+                n.UserId == user.Id && n.Type == "repair" && n.CreatedAt >= todayStartUtc);
+            if (!alreadyNotified)
+            {
+                NotificationService.Add(
+                    _db, user.Id,
+                    $"Your {user.CurrentStreak}-day streak was broken. Repair it before you play today.",
+                    "☕", "repair");
+                await _db.SaveChangesAsync();
+            }
+        }
+
         return Ok(new
         {
             fullName = user.FullName,
@@ -64,6 +80,7 @@ public class MeController : ControllerBase
             grade = user.Grade,
             avatar = user.AvatarPath ?? DefaultAvatar,
             joinedDate = user.CreatedAt,
+            onboarded = user.OnboardedAt != null,
             bestStreak = user.LongestStreak,
             coins = user.Coins,
             totalXp = user.TotalXp,
@@ -75,19 +92,58 @@ public class MeController : ControllerBase
                 icon = "/rank titles/" + rank.IconFile
             },
             streak = alive ? user.CurrentStreak : 0,
-            longestStreak = user.LongestStreak,
-            badges = badgeCount,
             activeToday = last == today,
             serverToday = today.ToString("yyyy-MM-dd"),
             secondsUntilReset,
             missedDays,                                            // 0 = fine, 1 = repairable, 2+ = too late
             lostStreak = missedDays > 0 ? user.CurrentStreak : 0,  // the "14" in "Repair 14-day streak"
-            canRepairStreak = missedDays == 1 && repairs > 0,      // missed exactly one day AND owns 1+
+            canRepairStreak,
             inventory = inventory.ToDictionary(x => x.Code, x => x.Quantity),
+            badges
         });
     }
 
-    public record ProfileRequest(string? FullName, string? School, string? Grade, string? Avatar);
+    public record ProfileRequest(string? FullName, string? School, string? Grade, string? Avatar, bool? Onboarded);
+    public record UseItemRequest(string? Code, int Quantity);
+
+    // Items that can be spent from a page. Streak repairs have their own
+    // endpoint because they also change the streak date.
+    private static readonly string[] UsableItems = { "HINT", "HEAL_POTION" };
+
+    [HttpPost("items/use")]
+    public async Task<IActionResult> UseItem([FromBody] UseItemRequest? req)
+    {
+        if (req == null) return BadRequest(new { error = "Missing item." });
+
+        var code = (req.Code ?? "").Trim().ToUpperInvariant();
+        if (!UsableItems.Contains(code))
+            return BadRequest(new { error = "That item cannot be used here." });
+        if (req.Quantity < 1 || req.Quantity > 10)
+            return BadRequest(new { error = "Choose between 1 and 10 items." });
+
+        // Consuming an item changes the player row, so wait for any other
+        // purchase or reward for this player to finish first.
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        var user = await UserRowLock.AcquireAsync(_db, _me);
+
+        var item = await _db.ShopItems.FirstOrDefaultAsync(s => s.Code == code && s.IsActive);
+        if (item == null) return NotFound(new { error = "Item not found." });
+
+        var inventory = await _db.UserInventory.FindAsync(user.Id, item.Id);
+        var owned = inventory?.Quantity ?? 0;
+        if (owned < req.Quantity)
+            return BadRequest(new
+            {
+                error = $"You need {req.Quantity} {item.Name}, but you have {owned}.",
+                owned
+            });
+
+        inventory!.Quantity = owned - req.Quantity;
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        return Ok(new { code, quantity = inventory.Quantity });
+    }
 
     // Saves the profile. A field that is left out stays as it is, and a field sent
     // as an empty string is cleared - so a page can change one thing without
@@ -140,6 +196,9 @@ public class MeController : ControllerBase
             }
         }
 
+        if (req.Onboarded == true)
+            user.OnboardedAt ??= DateTime.UtcNow;
+
         await _db.SaveChangesAsync();
 
         return Ok(new
@@ -147,7 +206,8 @@ public class MeController : ControllerBase
             fullName = user.FullName,
             school = user.School,
             grade = user.Grade,
-            avatar = user.AvatarPath ?? DefaultAvatar
+            avatar = user.AvatarPath ?? DefaultAvatar,
+            onboarded = user.OnboardedAt != null
         });
     }
 }

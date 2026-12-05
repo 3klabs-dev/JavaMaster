@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Java Master - Join Quiz</title>
-  <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+  <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <style>
@@ -436,7 +436,7 @@
   <main class="page">
     <header class="top">
       <a class="logo" href="/pages/Home.html">
-        <img src="/logo/horizontal-logo-javamaster.png" alt="Java Master">
+        <img src="/logo/horizontal-logo-javamaster.webp" alt="Java Master">
       </a>
       <div class="user">
         <span id="userName">@User01</span>
@@ -466,6 +466,7 @@
     </aside>
   </main>
 
+  <script src="/js/api.js"></script>
   <script>
     // ---------- Elements and helpers ----------
     const boxes = [...document.querySelectorAll('.code-box')];
@@ -581,13 +582,18 @@
       list.append(li);
     });
 
-    // ---------- Username and avatar (same keys as the other pages) ----------
-    try {
-      document.getElementById('userName').textContent =
-        '@' + (localStorage.getItem('loggedInUsername') || 'User01');
-      document.getElementById('userAvatar').src =
-        localStorage.getItem('profileAvatar') || '/avatars/Avatar 1.png';
-    } catch (e) {}
+    // ---------- Username and avatar (from the account) ----------
+    (async function loadPlayer() {
+      try {
+        const me = await JM.me();
+        document.getElementById('userName').textContent =
+          '@' + (me.fullName || 'User01');
+        document.getElementById('userAvatar').src =
+          me.avatar || '/avatars/Avatar 1.png';
+      } catch (e) {
+        console.error('Could not load the player', e);
+      }
+    })();
 
     boxes[0].focus();
   </script>

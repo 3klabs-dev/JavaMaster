@@ -20,11 +20,12 @@ public static class PracticeContent
         object AnswerKey,
         string Explanation);
 
-    public sealed record Practice(int NodeOrder, string NodeTitle, string OutroText, Q[] Questions);
+    public sealed record Practice(int NodeOrder, string NodeTitle, string IntroText, string OutroText, Q[] Questions);
 
     public static readonly Practice[] Practices =
     {
         new(4, "Java Basics 1",
+            "Practice what you learned about printing, variables and data types. Type the whole line for each task.",
             "You practiced printing output, declaring variables and choosing the right data types.\n\nNext up, learn how to calculate and compare values with operators and expressions.",
             new[]
         {
@@ -77,6 +78,7 @@ public static class PracticeContent
             if (node == null) continue;
 
             // Text belongs to the database once it is there, so it is only written when empty.
+            if (string.IsNullOrEmpty(node.IntroText)) node.IntroText = practice.IntroText;
             if (string.IsNullOrEmpty(node.OutroText)) node.OutroText = practice.OutroText;
 
             var topic = await db.Topics.FirstOrDefaultAsync(t => t.Title == practice.NodeTitle);

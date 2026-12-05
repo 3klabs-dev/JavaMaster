@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Java Basics 1 - Practice</title>
-<link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+<link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -651,7 +651,7 @@ button:focus-visible {
   <button class="icon-btn" id="gear" style="right:44px" aria-label="Settings">
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg>
   </button>
-  <img id="mascot" src="/model/James Gosling wave.png" alt="model wave">
+  <img id="mascot" src="/model/James Gosling wave.webp" alt="model wave">
 
   <div id="intro">
   <div class="fin-text">
@@ -712,15 +712,16 @@ button:focus-visible {
 <canvas id="coins" aria-hidden="true"></canvas>
 
 <script src="/js/api.js"></script>
+<script src="/js/coin-burst.js"></script>
 <script>
 const LEARN_URL = '/pages/Learn.html';
 const NODE_ID = 4;   // Java Basics 1 on the path
 const POSES = {
-  stand:   ['/model/James Gosling Standing Up.png', 'model stand up'],
-  idea:    ['/model/James Gosling Bright Idea.png', 'model idea'],
-  applause:['/model/James Gosling Applause.png',    'model applause'],
-  drink:   ['/model/James Gosling Drinking Coffee.png', 'model drinking coffee'],
-  think:   ['/model/James Gosling Thinking.png',    'model thinking'],
+  stand:   ['/model/James Gosling Standing Up.webp', 'model stand up'],
+  idea:    ['/model/James Gosling Bright Idea.webp', 'model idea'],
+  applause:['/model/James Gosling Applause.webp',    'model applause'],
+  drink:   ['/model/James Gosling Drinking Coffee.webp', 'model drinking coffee'],
+  think:   ['/model/James Gosling Thinking.webp',    'model thinking'],
 };
 
 // The class and main method lines are fixed. Only the middle part is the learner's answer.
@@ -732,6 +733,10 @@ let codeBody = STARTER_BODY;
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), codeEl = $('code');
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// Course authors may use <b>, <em> and <code> in a prompt. Everything else is escaped.
+const formatPrompt = (t) => esc(t || '')
+  .replace(/&lt;(\/?)(b|em|code)&gt;/g, '<$1$2>')
+  .replace(/\n\n/g, '</p><p>');
 const pref = (k) => { try { return localStorage.getItem(k) !== 'false'; } catch (e) { return true; } };
 function sfx(id) { if (!pref('soundEffectsEnabled')) return; const a = $(id); a.currentTime = 0; a.play().catch(() => {}); }
 
@@ -791,7 +796,7 @@ function render() {
   const p = payloadOf(q);
   const r = s.result;
   $('progress').innerHTML = questions.map((_, k) => `<i class="${k <= s.i ? 'on' : ''}"></i>`).join('');
-  $('task').innerHTML = q.prompt;   // the prompt is written by the course author and may contain <b> tags
+  $('task').innerHTML = formatPrompt(q.prompt);
 
   const lines = codeEl.value.split('\n');
   $('hl').innerHTML = lines.map((l) => hlLine(l)).join('\n') + '\n ';
@@ -800,8 +805,7 @@ function render() {
 
   let out = '<span>Run your code to see the output here.</span>';
   if (s.mode === 'running') out = 'Running your code\u2026';
-  else if (s.mode === 'wrong' && r) out = r.error ? `<span class="err">${esc(r.error)}</span>`
-    : r.output ? esc(r.output) : `<span class="err">${esc(r.message)}</span>`;
+  else if (s.mode === 'wrong' && r) out = `<span class="err">${esc(r.message)}</span>`;
   else if (s.mode === 'correct' && r) out = esc(r.output || '');
   $('out').innerHTML = out;
 
@@ -840,7 +844,7 @@ async function primary() {
   try {
     res = await api('/learn/questions/' + questions[s.i].id + '/check', {
       method: 'POST',
-      body: JSON.stringify({ nodeId: NODE_ID, answer: { text: answerText(), code: codeEl.value } })
+      body: JSON.stringify({ nodeId: NODE_ID, answer: { text: answerText() } })
     });
   } catch (e) {
     networkError = !e.status;
@@ -928,69 +932,15 @@ function getReward() {
     const b = $('rewardBtn'); b.textContent = 'Reward claimed'; b.classList.add('claimed'); b.disabled = true;
     setTimeout(() => { location.href = target; }, 2300);   // set first, so an animation problem can never block it
     const r = b.getBoundingClientRect();
-    coinBurst(r.left + r.width / 2, r.top + r.height / 2);
+    coinFx.burst(r.left + r.width / 2, r.top + r.height / 2);
   } else {
     location.href = target;   // replay: no rewards, so no coin burst or delay
   }
 }
 function countUp(el, from, to, d) { const t0 = performance.now(); (function f(n) { const t = Math.min((n - t0) / d, 1), e = 1 - Math.pow(1 - t, 3); el.textContent = Math.round(from + (to - from) * e); if (t < 1) requestAnimationFrame(f); })(t0); }
 
-/* ---------- Gold coin burst (same as Lesson 1) ---------- */
-const cv = $('coins'), ctx = cv.getContext('2d');
-let W, H, coins = [], sparks = [], playing = false, t0 = null, tl = null;
-const DURATION = 2000, rand = (a, b) => a + Math.random() * (b - a), gold = ["#FFF2A1", "#FFDC57", "#E7A91D", "#D28A0B", "#FFF0A0"];
-function resize() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
-function burst(x, y) {
-  sparks.push({ x, y, r: rand(22, 34), life: 1 });
-  const n = Math.round(Math.min(100, Math.max(55, W / 10)));
-  for (let i = 0; i < n; i++) { const a = rand(-Math.PI, Math.PI), sp = rand(2.5, 10.5);
-    coins.push({ x: x + rand(-7, 7), y: y + rand(-7, 7), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(1, 3), r: rand(7, 13), depth: rand(.65, 1.2), angle: rand(0, 6.28), spin: rand(-.2, .2), rot: rand(-.1, .1), color: gold[Math.floor(Math.random() * gold.length)], age: 0, wobble: rand(0, 6.28) }); }
-}
-function drawCoin(c) {
-  const p = Math.max(.12, Math.abs(Math.cos(c.angle))), rx = c.r * p * c.depth, ry = c.r * c.depth;
-  ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
-  ctx.beginPath(); ctx.ellipse(1.2, 1.8, rx + 1.3, ry + 1.3, 0, 0, 6.283); ctx.fillStyle = "#805008"; ctx.fill();
-  const g = ctx.createLinearGradient(-rx, -ry, rx, ry);
-  g.addColorStop(0, "#FFF4A4"); g.addColorStop(.22, "#FFD94B"); g.addColorStop(.48, c.color); g.addColorStop(.72, "#D28A0B"); g.addColorStop(1, "#FFF0A0");
-  ctx.beginPath(); ctx.ellipse(0, 0, Math.max(.8, rx), ry, 0, 0, 6.283); ctx.fillStyle = g; ctx.fill();
-  ctx.lineWidth = Math.max(.6, c.r * .09); ctx.strokeStyle = "rgba(255,245,166,.95)"; ctx.stroke();
-  if (p > .38) {
-    ctx.beginPath(); ctx.ellipse(0, 0, Math.max(.4, rx * .72), ry * .72, 0, 0, 6.283); ctx.lineWidth = Math.max(.45, c.r * .055); ctx.strokeStyle = "rgba(155,93,5,.7)"; ctx.stroke();
-    ctx.save(); ctx.scale(p, 1); ctx.font = `bold ${Math.max(7, c.r * 1.25)}px Arial`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(133,79,0,.7)"; ctx.fillText("$", .6, 1); ctx.fillStyle = "rgba(255,249,190,.98)"; ctx.fillText("$", -.3, -.4); ctx.restore();
-  }
-  ctx.beginPath(); ctx.ellipse(-rx * .28, -ry * .36, Math.max(.5, rx * .2), Math.max(.45, ry * .11), -.35, 0, 6.283); ctx.fillStyle = "rgba(255,255,226,.78)"; ctx.fill();
-  ctx.restore();
-}
-function glow() {
-  ctx.clearRect(0, 0, W, H);
-  const f = Math.max(0, 1 - (performance.now() - t0) / 420);
-  if (f > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * .42); g.addColorStop(0, `rgba(255,195,45,${f * .14})`); g.addColorStop(1, "rgba(255,195,45,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-}
-function updSparks(dt) {
-  for (let i = sparks.length - 1; i >= 0; i--) { const sp = sparks[i]; sp.life -= .045 * dt; sp.r *= Math.pow(1.09, dt);
-    if (sp.life <= 0) { sparks.splice(i, 1); continue; }
-    const g = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, sp.r);
-    g.addColorStop(0, `rgba(255,226,106,${sp.life * .65})`); g.addColorStop(.25, `rgba(255,177,20,${sp.life * .2})`); g.addColorStop(1, "rgba(255,170,0,0)");
-    ctx.fillStyle = g; ctx.fillRect(sp.x - sp.r, sp.y - sp.r, sp.r * 2, sp.r * 2); }
-}
-function updCoins(dt) {
-  for (let i = coins.length - 1; i >= 0; i--) { const c = coins[i]; c.age += dt;
-    c.vy += .105 * dt; c.vx *= Math.pow(.998, dt); c.x += c.vx * dt; c.y += c.vy * dt;
-    c.angle += c.spin * dt; c.rot += c.spin * .13 * dt; c.wobble += .04 * dt; c.x += Math.sin(c.wobble) * .18 * dt;
-    ctx.globalAlpha = Math.max(0, Math.min(Math.min(1, c.age / 5), Math.min(1, (120 - c.age) / 30)));
-    drawCoin(c); ctx.globalAlpha = 1;
-    if (c.age >= 120 || c.y > H + 60 || c.x < -70 || c.x > W + 70) coins.splice(i, 1); }
-}
-function loop(ts) {
-  if (!playing) return;
-  if (tl === null) tl = ts;
-  if (ts - t0 >= DURATION) { playing = false; coins = []; sparks = []; ctx.clearRect(0, 0, W, H); return; }
-  const dt = Math.min(2, Math.max(0, (ts - tl) / 16.67)); tl = ts;
-  glow(); updSparks(dt); updCoins(dt); requestAnimationFrame(loop);
-}
-function coinBurst(x, y) { coins = []; sparks = []; t0 = performance.now(); tl = null; playing = true; burst(x, y); requestAnimationFrame(loop); }
-addEventListener('resize', resize); resize();
+/* ---------- Gold coin burst (shared) ---------- */
+const coinFx = JMCoinBurst.create('coins');
 
 /* ---------- Scaling and start ---------- */
 function fit() { stage.style.transform = `translate(-50%,-50%) scale(${Math.min(innerWidth / 1240, innerHeight / 700)})`; }

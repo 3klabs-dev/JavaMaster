@@ -168,30 +168,6 @@ input {
     color: #b9aea5;
 }
 
-.card-area {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    margin-top: 24px;
-    border: 2px dashed #4a403a;
-    border-radius: 18px;
-    text-align: center;
-    color: #b9aea5;
-}
-
-.card-area h2 {
-    margin-bottom: 8px;
-    font-size: 20px;
-    font-weight: 500;
-    color: #f3e6d8;
-}
-
-.card-area p {
-    font-size: 13px;
-}
-
 /* ---------- Create new card modal ---------- */
 .modal {
     display: none;
@@ -1810,18 +1786,4 @@ body {
 .done-view:disabled {
     opacity: .75;
     cursor: default;
-}
-
-/* TEMP: brown border on focus and open, no blue or orange (merge into the original rules later) */
-body #deckTitle:focus,
-body #deckTitle:focus-visible,
-body #pubName:focus,
-body #pubName:focus-visible,
-body #pubSelectBtn:hover,
-body #pubSelectBtn:focus,
-body #pubSelectBtn:focus-visible,
-body #pubSelectBtn[aria-expanded="true"] {
-    outline: none;
-    border-color: #7a5530;
-    box-shadow: none;
 }

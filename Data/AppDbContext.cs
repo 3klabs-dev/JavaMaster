@@ -1,6 +1,6 @@
 using JavaMaster.Api.Entities;
-using Microsoft.EntityFrameworkCore;
 using JavaMaster.Api.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace JavaMaster.Api.Data;
 
@@ -23,9 +23,9 @@ public class AppDbContext : DbContext
     public DbSet<UserDailyChallenge> UserDailyChallenges => Set<UserDailyChallenge>();
     public DbSet<UserBadge> UserBadges => Set<UserBadge>();
     public DbSet<Deck> Decks => Set<Deck>();
-    public DbSet<DeckCard> DeckCards => Set<DeckCard>();
-    public DbSet<ErrorRule> ErrorRules => Set<ErrorRule>();
-    public DbSet<PracticePass> PracticePasses => Set<PracticePass>();
+    public DbSet<UserDeckProgress> UserDeckProgress => Set<UserDeckProgress>();
+    public DbSet<DeckStudySession> DeckStudySessions => Set<DeckStudySession>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -47,6 +47,17 @@ public class AppDbContext : DbContext
             e.Property(q => q.Purpose).HasConversion<string>().HasMaxLength(20);
             // Content that comes from the code carries a key, so it can only be seeded once.
             e.HasIndex(q => q.Code).IsUnique().HasFilter("[Code] IS NOT NULL");
+            // The daily challenge finds the active daily questions in one pass.
+            e.HasIndex(q => new { q.Purpose, q.IsActive });
+        });
+
+        b.Entity<QuestionAttempt>(e =>
+        {
+            // Finishing a lesson asks for this player's correct answers in this
+            // node since the last play. The included QuestionId keeps the query
+            // covered by the index instead of looking the table up again.
+            e.HasIndex(a => new { a.UserId, a.LearnNodeId, a.IsCorrect, a.CreatedAt })
+                .IncludeProperties(a => a.QuestionId);
         });
 
         b.Entity<LearnNode>(e =>
@@ -71,7 +82,6 @@ public class AppDbContext : DbContext
             e.HasKey(x => new { x.UserId, x.LearnNodeId });
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         });
-
         b.Entity<ShopItem>(e =>
         {
             e.Property(s => s.Code).HasMaxLength(30);
@@ -82,33 +92,59 @@ public class AppDbContext : DbContext
         {
             e.HasKey(x => new { x.UserId, x.ShopItemId });
         });
-
         b.Entity<UserDailyChallenge>(e =>
         {
             e.HasKey(x => new { x.UserId, x.Date });   // one row per player per day
         });
 
+        b.Entity<Purchase>(e =>
+        {
+            // Purchase history belongs to one player, so this keeps that read cheap.
+            e.HasIndex(p => p.UserId);
+        });
+
         b.Entity<Deck>(e =>
         {
             e.Property(d => d.Name).HasMaxLength(GameRules.DeckNameMaxLength);
+            e.Property(d => d.Description).HasMaxLength(GameRules.DeckDescriptionMaxLength);
             e.Property(d => d.Share).HasMaxLength(10);
             e.Property(d => d.ShareCode).HasMaxLength(GameRules.DeckShareCodeLength);
+            e.Property(d => d.Cards).HasColumnType("nvarchar(max)");
+            // OwnerUserId is the foreign key; without this EF would add a second,
+            // shadow OwnerId column and point the FK at that instead.
+            e.HasOne(d => d.Owner).WithMany().HasForeignKey(d => d.OwnerUserId);
             e.HasIndex(d => d.OwnerUserId);
-            e.HasIndex(d => d.ShareCode).IsUnique();
+            // Old rows start with "" until the migration fills them, so the unique
+            // index skips the empty value.
+            e.HasIndex(d => d.ShareCode).IsUnique().HasFilter("[ShareCode] <> ''");
         });
 
-        b.Entity<DeckCard>(e =>
+        b.Entity<UserDeckProgress>(e =>
         {
-            e.Property(c => c.Type).HasMaxLength(30);
-            e.Property(c => c.Question).HasMaxLength(GameRules.DeckQuestionMaxLength);
-            e.HasIndex(c => new { c.DeckId, c.Position }).IsUnique();
+            e.HasKey(x => new { x.UserId, x.DeckId });
+            // Deleting a deck removes its progress. The user link does not cascade,
+            // because User -> Deck -> progress is already a cascade path.
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Deck).WithMany().HasForeignKey(x => x.DeckId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.UserId, x.LastPlayedAt });
         });
 
-        b.Entity<ErrorRule>(e =>
+        b.Entity<DeckStudySession>(e =>
         {
-            e.HasData(ErrorRuleSeed.All);   // the 15 friendly-error rows
+            e.HasKey(x => x.Id);
+            e.Property(x => x.AnswersJson).HasColumnType("nvarchar(max)");
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Deck).WithMany().HasForeignKey(x => x.DeckId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.UserId, x.DeckId, x.CompletedAt });
         });
 
-        b.Entity<PracticePass>(e => e.HasKey(x => new { x.UserId, x.LearnNodeId, x.ItemId }));
+        b.Entity<Notification>(e =>
+        {
+            e.Property(x => x.Message).HasMaxLength(500);
+            e.Property(x => x.Icon).HasMaxLength(20);
+            e.Property(x => x.Type).HasMaxLength(30);
+            // The bell reads unread notifications for one player, newest first.
+            e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
+        });
     }
 }

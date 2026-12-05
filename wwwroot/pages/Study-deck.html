@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Study Deck</title>
-  <link rel="icon" href="/logo/java-master-logo.png" type="image/png">
+  <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -686,9 +686,36 @@
         color: #e0966f;
         }
         .card .bs button.p { background: #c8662d; border-color: #c8662d; color: #fff; }
+
+        /* ---------- Deck loading / error gate ---------- */
+        .deck-gate {
+        position: fixed;
+        inset: 0;
+        z-index: 300;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 24px;
+        background: var(--bg-page);
+        color: #f3e6d8;
+        text-align: center;
+        font-size: 18px;
+        }
+        .deck-gate[hidden] { display: none !important; }
+        .deck-gate a {
+        padding: 12px 26px;
+        border-radius: 24px;
+        background: var(--action);
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+        }
     </style>
 </head>
 <body>
+  <div class="deck-gate" id="deckGate"><p>Loading deck…</p><a href="/pages/Lobby.html">Back to Lobby</a></div>
   <audio id="bgMusic" loop><source src="/sounds/BG_music.mp3" type="audio/mpeg"></audio>
   <audio id="correctSound"><source src="/sounds/correct_sound-efx.wav" type="audio/wav"></audio>
   <audio id="wrongSound"><source src="/sounds/ui-mistake_sound-efx (2).wav" type="audio/wav"></audio>
@@ -753,11 +780,11 @@
     <div class="items">
       <button class="item" id="potionBtn" aria-label="Heal potion">
         <img src="/icons/heal potion.png" alt="hp">
-        <span class="badge" id="potionCount">12</span>
+        <span class="badge" id="potionCount">0</span>
       </button>
       <button class="item" id="hintBtn" aria-label="Use hint">
         <img src="/icons/key.png" alt="hint">
-        <span class="badge" id="hintCount">6</span>
+        <span class="badge" id="hintCount">0</span>
       </button>
     </div>
 
@@ -769,7 +796,7 @@
         <img src="/icons/rewards.png" alt="hands with rewards">
         <h1>COMPLETED!</h1>
         <div class="rew">
-          <div class="l"><b id="rewardDeck">Starter</b><b id="xpNum">120</b><b>Coins</b><b id="rewardCoins">+30</b></div>
+          <div class="l"><b id="rewardDeck">Deck</b><b id="xpNum">120</b><b>Coins</b><b id="rewardCoins">+30</b></div>
           <div class="earn">EARNED<div id="rewardXp">120 XP</div></div>
         </div>
         <button class="rbtn" id="rewardBtn">Get reward</button>
@@ -789,7 +816,7 @@
       <img class="reward-img" src="/icons/dissatisfaction.png" alt="thumbs down">
       <p class="reward-title">FAILED!</p>
       <p class="fail-msg" id="failMsg"></p>
-      <button class="reward-btn" id="failBtn">Go back to Decks</button>
+      <button class="reward-btn" id="failBtn">Try Again</button>
     </section>
   </main>
 
@@ -809,57 +836,99 @@
     </div>
   </div></div>
 
-<div class="modal" id="exitModal"><div class="card">
-    <h2>Exit Deck?</h2>
-    <p>Are you sure you want to exit?<br>Your progress will not be saved.</p>
-    <div class="bs">
-      <button onclick="closeModal('exitModal')">Cancel</button>
-      <button class="p" id="exitYes">Yes, Exit</button>
-    </div>
-  </div></div>
-
   <canvas id="coins" aria-hidden="true"></canvas>
 
+  <script src="/js/api.js"></script>
+  <script src="/js/coin-burst.js"></script>
   <script>
-    // ---- data (5 questions for testing) ----
-    const QUESTIONS = [
-      { type: "tf", q: "Java code is compiled into bytecode that can run on any platform equipped with a Java Virtual Machine (JVM).", options: ["True", "False"], answer: 0 },
-      { type: "match", q: "Match the corresponding data type according to the given values.", pairs: [["int", "67"], ["String", "Hello World"], ["double", "91.88"]] },
-      { type: "mc", q: "What is the extension of a compiled Java file?", options: [".java", ".class", ".js", ".txt"], answer: 1 },
-            {
-        type: "drag",
-        q: "Drag the right code into each blank to count down from 3 to 1.",
-        code: [
-          "class Main {",
-          "    public static void main(String[] args) {",
-          "        int count = 3;",
-          "        {0} (count > 0) {",
-          "            System.out.println(count);",
-          "            count{1};",
-          "        }",
-          "    }",
-          "}"
-        ],
-        blanks: ["while", "--"],              // correct chip text per blank
-        chips: ["while", "--", "if", "++"]    // all chips in the tray
-      },
-            {
-        type: "fill",
-        q: "Complete the loop so it prints the sum of 1 to 5.",
-        code: [
-          "class Main {",
-          "    public static void main(String[] args) {",
-          "        int sum = 0;",
-          "        {0} (int i = 1; i {1} 5; i++) {",
-          "            sum += i;",
-          "        }",
-          "        System.out.println(sum);",
-          "    }",
-          "}"
-        ],
-        blanks: [["for"], ["<="]]   // accepted answers per blank
+    // ---- deck data ----
+    // The page is opened as Study-deck.html?id=<deck id> from the Deck overview.
+    // Cards are converted from the deck builder's shapes into the shapes this
+    // player already understands.
+    const DECK_ID = new URLSearchParams(location.search).get("id");
+    let SESSION_ID = null;
+    let QUESTIONS = [];
+    let deck = null;
+
+    function questionFromStudy(q) {
+      const title = (q && q.question) || "";
+      switch (q && q.type) {
+        case "multiple-choice":
+          return { index: q.index, type: "mc", q: title, options: (q.options || []).slice() };
+        case "true-false":
+          return { index: q.index, type: "tf", q: title, options: ["True", "False"] };
+        case "matching":
+          return { index: q.index, type: "match", q: title, left: (q.left || []).slice(), right: (q.right || []).slice() };
+        case "fill-blank-code":
+          return {
+            index: q.index, type: "fill", q: title, code: q.code || [],
+            blanks: Array.from({ length: q.blankCount || 0 }, () => [])
+          };
+        case "drag-drop-code":
+          return {
+            index: q.index, type: "drag", q: title, code: q.code || [],
+            blanks: Array.from({ length: q.blankCount || 0 }, () => ""),
+            chips: (q.chips || []).slice()
+          };
+        default:
+          return null;
       }
-    ];
+    }
+
+    function showDeckGate(message) {
+      const gate = document.getElementById("deckGate");
+      if (!gate) return;
+      gate.querySelector("p").textContent = message;
+      gate.hidden = false;
+    }
+
+    async function loadInventory() {
+      try {
+        const me = await JM.me();
+        const inventory = me.inventory || {};
+        potions = Number(inventory.HEAL_POTION) || 0;
+        hints = Number(inventory.HINT) || 0;
+      } catch (e) {
+        console.error("Could not load your items", e);
+        potions = 0;
+        hints = 0;
+      }
+    }
+
+    async function loadDeck() {
+      if (!DECK_ID || !/^\d+$/.test(DECK_ID)) {
+        showDeckGate("Choose a deck from the Lobby first.");
+        return false;
+      }
+      let study;
+      try {
+        study = await JM.studyDeck(DECK_ID);
+      } catch (e) {
+        showDeckGate(e.message || "Could not load this deck.");
+        return false;
+      }
+      SESSION_ID = study.sessionId;
+      deck = study.deck;
+
+      const rules = study.rules || {};
+      PASS_ACCURACY = Number(rules.passAccuracy) || PASS_ACCURACY;
+      REWARD.xp = Number(rules.xpReward) || REWARD.xp;
+      REWARD.coins = Number(rules.coinsReward) || REWARD.coins;
+      REFILL_COST = Number(rules.refillCost) || REFILL_COST;
+      MAX_HINTS_PER_Q = Number(rules.maxHintsPerQuestion) || MAX_HINTS_PER_Q;
+
+      QUESTIONS = (study.questions || []).map(questionFromStudy).filter(Boolean);
+      if (!QUESTIONS.length) {
+        showDeckGate("This deck has no cards yet.");
+        return false;
+      }
+      REWARD.deck = deck.name || "Deck";
+      order = shuffle(QUESTIONS.map((_, i) => i));
+      states = QUESTIONS.map((_, qid) => makeState(qid));
+      document.title = "Java Master - " + deck.name;
+      document.getElementById("deckGate").hidden = true;
+      return true;
+    }
 
     // ---- state ----
     const MAX_HEARTS = 3;
@@ -867,8 +936,8 @@
     const MAX_HP = MAX_HEARTS * HP_PER_HEART;
     const DAMAGE = 1;         // wrong answer = half heart
     let hp = MAX_HP;
-    let potions = 12;
-    let hints = 6;
+    let potions = 0;
+    let hints = 0;
     let index = 0;
     // per question: { selected, status: idle|correct|wrong|revealed, removed: [] , hintUsed }
     const shuffle = arr => {
@@ -882,14 +951,14 @@
     // fresh attempt for one question: new option order, firstTry kept
     const makeState = (qid, firstTry = null) => {
       const q = QUESTIONS[qid];
-      const st = { selected: null, status: "idle", removed: [], hintsUsed: 0, firstTry, order: [] };
+      const st = { selected: null, revealedAnswer: null, status: "idle", removed: [], hintsUsed: 0, firstTry, order: [] };
       if (q.type === "match") {
         st.pairs = {};        // left idx -> right idx
         st.colors = {};       // left idx -> color idx
         st.locked = [];       // left idx locked after a correct pair
         st.wrongLeft = [];    // left idx wrong after Check
         st.pending = null;    // { side: "L" | "R", i }
-        const ids = q.pairs.map((_, i) => i);
+        const ids = q.left.map((_, i) => i);
         st.lorder = shuffle(ids);                        // left column shuffled
         st.rorder = shuffle(ids);                        // right column shuffled
         if (ids.length > 1) {
@@ -912,16 +981,19 @@
       }
       return st;
     };
-    let order = shuffle(QUESTIONS.map((_, i) => i));   // shuffled question order
-    const states = QUESTIONS.map((_, qid) => makeState(qid));
+    let order = [];   // shuffled question order, filled after the deck loads
+    let states = [];
     const curQid = () => order[index];
     let mode = "quiz"; // quiz | summary | reward
-    const REWARD = { deck: "Starter", xp: 120, coins: 30 };
-    const PASS_ACCURACY = 60;  // % needed on first try to pass
-    const REFILL_COST = 3;
-    const MAX_HINTS_PER_Q = 2; // max hints per question     // potions per heart refill
+    // These fallbacks are replaced by the rules the server sends with the deck.
+    const REWARD = { deck: "Deck", xp: 120, coins: 30 };
+    let PASS_ACCURACY = 60;
+    let REFILL_COST = 3;
+    let MAX_HINTS_PER_Q = 2;
     const FAIL_MSG_HEARTS = "You ran out of hearts this time. Review the lesson, then try this deck again. Every mistake helps you learn!";
-    const FAIL_MSG_ACCURACY = "You need at least " + PASS_ACCURACY + "% accuracy to pass. Review the lesson and give this deck another go!";
+    function failMsgAccuracy() {
+      return "You need at least " + PASS_ACCURACY + "% accuracy to pass. Review the lesson and give this deck another go!";
+    }
     let outOfHearts = false;   // true if student chose "Go to your results" after losing all hearts
 
     // ---- els ----
@@ -1108,9 +1180,8 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
           if (st.removed.includes(i)) {
             btn.classList.add("disabled");
             btn.disabled = true;
-          } else if (st.status === "correct" && i === item.answer) {
-            btn.classList.add("correct");
-          } else if (st.status === "revealed" && i === item.answer) {
+          } else if ((st.status === "correct" && i === st.selected) ||
+                     (st.status === "revealed" && i === st.revealedAnswer)) {
             btn.classList.add("correct");
           } else if (st.status === "wrong" && i === st.selected) {
             btn.classList.add("wrong");
@@ -1178,13 +1249,13 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
         $("rewardCoins").textContent = "+" + REWARD.coins;
         $("rewardXp").textContent = REWARD.xp + " XP";
       } else if (mode === "fail") {
-        $("failMsg").textContent = outOfHearts ? FAIL_MSG_HEARTS : FAIL_MSG_ACCURACY;
+        $("failMsg").textContent = outOfHearts ? FAIL_MSG_HEARTS : failMsgAccuracy();
       }
     }
 
     // ---- matching type ----
     function canCheck(item, st) {
-      if (item.type === "match") return Object.keys(st.pairs).length === item.pairs.length;
+      if (item.type === "match") return Object.keys(st.pairs).length === item.left.length;
       if (item.type === "fill") return st.answers.every(a => a.trim() !== "");
       if (item.type === "drag") return st.placed.every(p => p !== null);
       return st.selected !== null;
@@ -1205,7 +1276,7 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
 
       st.lorder.forEach((l, row) => {
         const r = st.rorder[row];
-        [["L", l, item.pairs[l][0]], ["R", r, item.pairs[r][1]]].forEach(([side, i, text]) => {
+        [["L", l, item.left[l]], ["R", r, item.right[r]]].forEach(([side, i, text]) => {
           const btn = document.createElement("button");
           btn.className = "answer center";
           btn.textContent = text;
@@ -1480,28 +1551,47 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
       render();
     }
 
-    function check() {
+    function answerPayload(item, st) {
+      if (item.type === "match") {
+        return { pairs: Object.keys(st.pairs).map(l => [item.left[Number(l)], item.right[st.pairs[l]]]) };
+      }
+      if (item.type === "fill") return { blanks: st.answers };
+      if (item.type === "drag") return { chips: st.placed.map(c => item.chips[c]) };
+      return { selected: st.selected };
+    }
+
+    let checking = false;
+    async function check() {
+      if (checking) return;
       const item = QUESTIONS[curQid()];
       const st = states[curQid()];
-      let ok;
-      if (item.type === "match") {
-        if (!canCheck(item, st)) return;
-        st.wrongLeft = item.pairs.map((_, l) => l).filter(l => st.pairs[l] !== l);
-        ok = st.wrongLeft.length === 0;
-        st.pending = null;
-      } else if (item.type === "fill") {
-        if (!canCheck(item, st)) return;
-        st.wrongBlanks = item.blanks.map((_, b) => b)
-          .filter(b => !item.blanks[b].some(a => norm(a) === norm(st.answers[b])));
-        ok = st.wrongBlanks.length === 0;
-      } else if (item.type === "drag") {
-        if (!canCheck(item, st)) return;
-        st.wrongBlanks = item.blanks.map((_, b) => b).filter(b => item.chips[st.placed[b]] !== item.blanks[b]);
-        ok = st.wrongBlanks.length === 0;
-      } else {
-        if (st.selected === null) return;
-        ok = st.selected === item.answer;
+      if (!canCheck(item, st) || !SESSION_ID) return;
+
+      const answer = answerPayload(item, st);
+      checking = true;
+      let ok = false;
+      let wrong = [];
+      try {
+        const result = await JM.checkDeck(DECK_ID, {
+          sessionId: SESSION_ID, cardIndex: item.index, answer
+        });
+        ok = !!result.correct;
+        wrong = Array.isArray(result.wrong) ? result.wrong : [];
+      } catch (e) {
+        console.error("Could not check this answer", e);
+        return;
+      } finally {
+        checking = false;
       }
+
+      if (item.type === "match") {
+        const leftKeys = Object.keys(st.pairs).map(Number);
+        st.wrongLeft = ok ? [] : (wrong.length ? wrong.map(i => leftKeys[i]).filter(n => n !== undefined) : leftKeys);
+        st.pending = null;
+      } else if (item.type === "fill" || item.type === "drag") {
+        st.wrongBlanks = ok ? [] : (wrong.length ? wrong : item.blanks.map((_, b) => b));
+      }
+
       if (st.firstTry === null) st.firstTry = ok;
       st.status = ok ? "correct" : "wrong";
       sfx(ok ? "correctSound" : "wrongSound");
@@ -1565,60 +1655,93 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
       render();
     }
 
-    function reveal() {
+    async function reveal() {
       const item = QUESTIONS[curQid()];
       const st = states[curQid()];
-      if (st.firstTry === null) st.firstTry = false;
+      if (!SESSION_ID) return;
+
+      let answer;
+      try {
+        ({ answer } = await JM.revealDeck(DECK_ID, { sessionId: SESSION_ID, cardIndex: item.index }));
+      } catch (e) {
+        console.error("Could not reveal this card", e);
+        return;
+      }
+
       if (item.type === "match") {
-        item.pairs.forEach((_, l) => { st.pairs[l] = l; st.colors[l] = l; });
-        st.pending = null;
-      }
-      if (item.type === "fill") {
-        item.blanks.forEach((acc, b) => { st.answers[b] = acc[0]; });
-      }
-      if (item.type === "drag") {
-        const used = [];
-        item.blanks.forEach((txt, b) => {
-          const c = item.chips.findIndex((t, k) => t === txt && !used.includes(k));
-          used.push(c);
-          st.placed[b] = c;
+        st.pairs = {}; st.colors = {};
+        (answer.pairs || []).forEach(([lText, rText], i) => {
+          const l = item.left.indexOf(lText), r = item.right.indexOf(rText);
+          if (l >= 0 && r >= 0) { st.pairs[l] = r; st.colors[l] = i; }
         });
+        st.pending = null;
+      } else if (item.type === "fill") {
+        st.answers = (answer.blanks || []).slice();
+      } else if (item.type === "drag") {
+        const used = [];
+        st.placed = (answer.chips || []).map(txt => {
+          const c = item.chips.findIndex((t, k) => t === txt && !used.includes(k));
+          if (c >= 0) used.push(c);
+          return c;
+        });
+      } else {
+        st.selected = answer.selected;
+        st.revealedAnswer = answer.selected;
       }
+
+      st.firstTry = false;
       st.status = "revealed";
       render();
     }
 
-    function useHint() {
+    async function useHint() {
       const item = QUESTIONS[curQid()];
       const st = states[curQid()];
-      if (["match", "fill", "drag"].includes(item.type)) return;
+      if (!["mc", "tf"].includes(item.type)) return;
       if (st.hintsUsed >= MAX_HINTS_PER_Q || hints <= 0) return;
       if (item.options.length - st.removed.length <= 2) return;
+      if (!SESSION_ID) return;
 
-      // grey exactly ONE wrong option per click, prefer one not selected
-      let pool = item.options
-        .map((_, i) => i)
-        .filter(i => i !== item.answer && !st.removed.includes(i) && i !== st.selected);
-      if (!pool.length) {
-        pool = item.options
-          .map((_, i) => i)
-          .filter(i => i !== item.answer && !st.removed.includes(i));
+      hintBtn.disabled = true;   // stop a double-click from spending two items
+      let result;
+      try {
+        const exclude = st.removed.slice();
+        if (st.selected !== null) exclude.push(st.selected);
+        result = await JM.hintDeck(DECK_ID, {
+          sessionId: SESSION_ID, cardIndex: item.index, exclude
+        });
+      } catch (e) {
+        console.error("Could not load a hint", e);
+        if (e.data && typeof e.data.owned === "number") hints = e.data.owned;
+        render();
+        return;
       }
-      if (!pool.length) return;
 
-      const pick = pool[Math.floor(Math.random() * pool.length)];
-      st.removed.push(pick);
-      if (st.selected === pick) st.selected = null;
+      if (typeof result.quantity === "number") hints = result.quantity;
+      if (result.index === null || result.index === undefined) { render(); return; }
+
+      st.removed.push(result.index);
+      if (st.selected === result.index) st.selected = null;
       st.hintsUsed++;
-      hints--;
       sfx("hintSound");
       render();
     }
 
-    function usePotion() {
+    async function usePotion() {
       if (mode !== "quiz") return;               // lose screen uses Refill button
       if (potions <= 0 || hp >= MAX_HP) return;  // no potion or full HP
-      potions--;
+
+      potionBtn.disabled = true;
+      try {
+        const result = await JM.useItem("HEAL_POTION", 1);
+        potions = Number(result.quantity) || 0;
+      } catch (e) {
+        console.error("Could not use a heal potion", e);
+        if (e.data && typeof e.data.owned === "number") potions = e.data.owned;
+        render();
+        return;
+      }
+
       hp = Math.min(MAX_HP, hp + HP_PER_HEART);  // +1 full heart
       sfx("healSound");
       render();
@@ -1646,9 +1769,20 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
         check();
       }
     });
-    $("refillBtn").addEventListener("click", () => {
+    $("refillBtn").addEventListener("click", async () => {
       if (potions < REFILL_COST) return;
-      potions -= REFILL_COST;
+      $("refillBtn").disabled = true;
+
+      try {
+        const result = await JM.useItem("HEAL_POTION", REFILL_COST);
+        potions = Number(result.quantity) || 0;
+      } catch (e) {
+        console.error("Could not refill your hearts", e);
+        if (e.data && typeof e.data.owned === "number") potions = e.data.owned;
+        render();
+        return;
+      }
+
       hp = MAX_HP;
       mode = "quiz";
       sfx("healSound");
@@ -1660,97 +1794,71 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
       render();
     });
     $("rewardBtn").addEventListener("click", getReward);
+    $("failBtn").addEventListener("click", () => location.reload());   // fresh session, same deck
+    $("finishBtn").addEventListener("click", () => {
+      location.href = DECK_ID
+        ? "/pages/Deck overview.html?id=" + encodeURIComponent(DECK_ID)
+        : "/pages/Lobby.html";
+    });
     revealBtn.addEventListener("click", reveal);
     hintBtn.addEventListener("click", useHint);
     potionBtn.addEventListener("click", usePotion);
     prevBtn.addEventListener("click", skipPrev);
     nextBtn.addEventListener("click", skipNext);
     $("backBtn").addEventListener("click", () => openModal("exitModal"));
+    $("exitYes").addEventListener("click", () => {
+      location.href = DECK_ID
+        ? "/pages/Deck overview.html?id=" + encodeURIComponent(DECK_ID)
+        : "/pages/Lobby.html";
+    });
 
     /* ---------- Claim reward ---------- */
+    // The server pays XP/coins once per deck, so the browser cannot just add
+    // coins to localStorage. The numbers here match GameRules.DeckCompletion*.
     let claimed = false;
-    function saveReward() {
-      try {
-        const xp = parseInt(localStorage.getItem("totalXP")) || 0;
-        const c = parseInt(localStorage.getItem("coins")) || 80;
-        localStorage.setItem("totalXP", xp + REWARD.xp);
-        localStorage.setItem("coins", c + REWARD.coins);
-      } catch (e) {}
-    }
-    function getReward() {
+    async function getReward() {
       if (claimed) return;
       claimed = true;
-      saveReward();
       const b = $("rewardBtn");
-      b.textContent = "Reward claimed"; b.classList.add("claimed"); b.disabled = true;
+      b.disabled = true;
+      b.textContent = "Saving…";
+
+      let saved = null;
+      try {
+        saved = await JM.completeDeck(deck.id, SESSION_ID);
+      } catch (e) {
+        // Do not show a reward that the server did not save. Let the player retry.
+        console.error("Could not save the deck reward", e);
+        claimed = false;
+        b.disabled = false;
+        b.textContent = "Could not save. Try again";
+        b.title = e.message || "Could not save the deck reward.";
+        return;
+      }
+
+      REWARD.xp = saved.xpEarned;
+      REWARD.coins = saved.coinsEarned;
+      b.textContent = saved.firstTime ? "Reward claimed" : "Finished";
+      b.classList.add("claimed");
+      $("xpNum").textContent = REWARD.xp;
+      $("rewardCoins").textContent = "+" + REWARD.coins;
+      $("rewardXp").textContent = REWARD.xp + " XP";
       setTimeout(() => { mode = "finish"; render(); }, 2300);   // set first, animation can't block it
       const r = b.getBoundingClientRect();
-      coinBurst(r.left + r.width / 2, r.top + r.height / 2);
-      const xn = $("xpNum"); if (xn) countDown(xn, REWARD.xp, 0, 1200);
+      coinFx.burst(r.left + r.width / 2, r.top + r.height / 2);
     }
-    function countDown(el,from,to,d){const t0=performance.now();(function f(n){const t=Math.min((n-t0)/d,1),e=1-Math.pow(1-t,3);el.textContent=Math.round(from+(to-from)*e);if(t<1)requestAnimationFrame(f)})(t0)}
 
-    /* ---------- Gold coin burst (copied from Lesson 1) ---------- */
-    const cv=$('coins'),ctx=cv.getContext('2d');
-    let W,H,coins=[],sparks=[],playing=false,t0=null,tl=null;
-    const DURATION=2000,rand=(a,b)=>a+Math.random()*(b-a),gold=["#FFF2A1","#FFDC57","#E7A91D","#D28A0B","#FFF0A0"];
-    function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
-    function burst(x,y){
-    sparks.push({x,y,r:rand(22,34),life:1});
-    const n=Math.round(Math.min(100,Math.max(55,W/10)));
-    for(let i=0;i<n;i++){const a=rand(-Math.PI,Math.PI),sp=rand(2.5,10.5);
-        coins.push({x:x+rand(-7,7),y:y+rand(-7,7),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-rand(1,3),r:rand(7,13),depth:rand(.65,1.2),angle:rand(0,6.28),spin:rand(-.2,.2),rot:rand(-.1,.1),color:gold[Math.floor(Math.random()*gold.length)],age:0,wobble:rand(0,6.28)});}
-    }
-    function drawCoin(c){
-    const p=Math.max(.12,Math.abs(Math.cos(c.angle))),rx=c.r*p*c.depth,ry=c.r*c.depth;
-    ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.rot);
-    ctx.beginPath();ctx.ellipse(1.2,1.8,rx+1.3,ry+1.3,0,0,6.283);ctx.fillStyle="#805008";ctx.fill();
-    const g=ctx.createLinearGradient(-rx,-ry,rx,ry);
-    g.addColorStop(0,"#FFF4A4");g.addColorStop(.22,"#FFD94B");g.addColorStop(.48,c.color);g.addColorStop(.72,"#D28A0B");g.addColorStop(1,"#FFF0A0");
-    ctx.beginPath();ctx.ellipse(0,0,Math.max(.8,rx),ry,0,0,6.283);ctx.fillStyle=g;ctx.fill();
-    ctx.lineWidth=Math.max(.6,c.r*.09);ctx.strokeStyle="rgba(255,245,166,.95)";ctx.stroke();
-    if(p>.38){
-        ctx.beginPath();ctx.ellipse(0,0,Math.max(.4,rx*.72),ry*.72,0,0,6.283);ctx.lineWidth=Math.max(.45,c.r*.055);ctx.strokeStyle="rgba(155,93,5,.7)";ctx.stroke();
-        ctx.save();ctx.scale(p,1);ctx.font=`bold ${Math.max(7,c.r*1.25)}px Arial`;ctx.textAlign="center";ctx.textBaseline="middle";
-        ctx.fillStyle="rgba(133,79,0,.7)";ctx.fillText("$",.6,1);ctx.fillStyle="rgba(255,249,190,.98)";ctx.fillText("$",-.3,-.4);ctx.restore();
-    }
-    ctx.beginPath();ctx.ellipse(-rx*.28,-ry*.36,Math.max(.5,rx*.2),Math.max(.45,ry*.11),-.35,0,6.283);ctx.fillStyle="rgba(255,255,226,.78)";ctx.fill();
-    ctx.restore();
-    }
-    function glow(){
-    ctx.clearRect(0,0,W,H);
-    const f=Math.max(0,1-(performance.now()-t0)/420);
-    if(f>0){const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.42);g.addColorStop(0,`rgba(255,195,45,${f*.14})`);g.addColorStop(1,"rgba(255,195,45,0)");ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
-    }
-    function updSparks(dt){
-    for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.life-=.045*dt;s.r*=Math.pow(1.09,dt);
-        if(s.life<=0){sparks.splice(i,1);continue}
-        const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,s.r);
-        g.addColorStop(0,`rgba(255,226,106,${s.life*.65})`);g.addColorStop(.25,`rgba(255,177,20,${s.life*.2})`);g.addColorStop(1,"rgba(255,170,0,0)");
-        ctx.fillStyle=g;ctx.fillRect(s.x-s.r,s.y-s.r,s.r*2,s.r*2);}
-    }
-    function updCoins(dt){
-    for(let i=coins.length-1;i>=0;i--){const c=coins[i];c.age+=dt;
-        c.vy+=.105*dt;c.vx*=Math.pow(.998,dt);c.x+=c.vx*dt;c.y+=c.vy*dt;
-        c.angle+=c.spin*dt;c.rot+=c.spin*.13*dt;c.wobble+=.04*dt;c.x+=Math.sin(c.wobble)*.18*dt;
-        ctx.globalAlpha=Math.max(0,Math.min(Math.min(1,c.age/5),Math.min(1,(120-c.age)/30)));
-        drawCoin(c);ctx.globalAlpha=1;
-        if(c.age>=120||c.y>H+60||c.x<-70||c.x>W+70)coins.splice(i,1);}
-    }
-    function loop(ts){
-    if(!playing)return;
-    if(tl===null)tl=ts;
-    if(ts-t0>=DURATION){playing=false;coins=[];sparks=[];ctx.clearRect(0,0,W,H);return}
-    const dt=Math.min(2,Math.max(0,(ts-tl)/16.67));tl=ts;
-    glow();updSparks(dt);updCoins(dt);requestAnimationFrame(loop);
-    }
-    function coinBurst(x,y){coins=[];sparks=[];t0=performance.now();tl=null;playing=true;burst(x,y);requestAnimationFrame(loop)}
-    addEventListener('resize',resize);resize();
+    /* ---------- Gold coin burst (shared) ---------- */
+    const coinFx = JMCoinBurst.create('coins');
 
-    window.onload = () => {
+    window.onload = async () => {
       $("bgT").checked = pref("backgroundMusicEnabled");
       $("sfxT").checked = pref("soundEffectsEnabled");
+      const ok = await loadDeck();
+      if (!ok) return;
       playBg();
+      render();
+      await loadInventory();
       render();
     };
   </script>
