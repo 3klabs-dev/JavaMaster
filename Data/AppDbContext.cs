@@ -26,6 +26,7 @@ public class AppDbContext : DbContext
     public DbSet<UserDeckProgress> UserDeckProgress => Set<UserDeckProgress>();
     public DbSet<DeckStudySession> DeckStudySessions => Set<DeckStudySession>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ErrorRule> ErrorRules => Set<ErrorRule>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -145,6 +146,11 @@ public class AppDbContext : DbContext
             e.Property(x => x.Type).HasMaxLength(30);
             // The bell reads unread notifications for one player, newest first.
             e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
+        });
+
+        b.Entity<ErrorRule>(e =>
+        {
+            e.HasData(ErrorRuleSeed.All);   // the 15 friendly-error rows
         });
     }
 }

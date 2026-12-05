@@ -1,15 +1,15 @@
 using System.Text.RegularExpressions;
 using JavaMaster.Api.Data;
+using JavaMaster.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
-using JavaMaster.Api.Entities;
 
 namespace JavaMaster.Api.Services;
 
 /// <summary>
 /// Turns a raw javac error into a friendly one using the ErrorRules table.
 /// Step 1: read the first "Practice.java:3: error: ..." line (and the "symbol:" line below it).
-/// Step 2: build a "key" such as  cannot find symbol [class string] [did-you-mean String].
+/// Step 2: build a "key" such as "cannot find symbol [class string] [did-you-mean String]".
 /// Step 3: the first active rule whose Pattern matches the key gives the Message and Help.
 /// </summary>
 public class FriendlyErrorService
@@ -23,7 +23,9 @@ public class FriendlyErrorService
 
     public FriendlyErrorService(AppDbContext db, IMemoryCache cache) { _db = db; _cache = cache; }
 
-    public async Task<PracticeResponse> FromCompileErrorAsync(string stderr, string code)
+    public sealed record Friendly(int? Line, string Message, string Help);
+
+    public async Task<Friendly> TranslateAsync(string stderr, string code)
     {
         var lines = stderr.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
         for (var i = 0; i < lines.Length; i++)
@@ -45,20 +47,15 @@ public class FriendlyErrorService
             {
                 Match rm;
                 try { rm = Regex.Match(key, rule.Pattern, RegexOptions.None, TimeSpan.FromMilliseconds(200)); }
-                catch (ArgumentException) { continue; }          // bad pattern typed in the table: skip it
+                catch (ArgumentException) { continue; }          // a bad pattern in the table is skipped
                 catch (RegexMatchTimeoutException) { continue; }
-                if (rm.Success) return PracticeResponse.Fail("compile_error", Fill(rule.Message, rm), Fill(rule.Help, rm), line);
+                if (rm.Success) return new Friendly(line, Fill(rule.Message, rm), Fill(rule.Help, rm));
             }
-            return PracticeResponse.Fail("compile_error", $"Something isn't right on line {line}.",
-                "Check this line for typos, missing symbols and capital letters.", line);
+            return new Friendly(line, "This line doesn't look right.",
+                "Check this line for typos, missing symbols and capital letters.");
         }
-        return PracticeResponse.Fail("compile_error", "Java couldn't read your code.", "Check your brackets and quotation marks.");
+        return new Friendly(null, "Java couldn't read your code.", "Check your brackets and quotation marks.");
     }
-
-    public static PracticeResponse FromRuntimeError(string stderr) =>
-        Regex.IsMatch(stderr, "Could not find or load main class|Main method not found")
-            ? PracticeResponse.Fail("runtime_error", "Java can't find the Main class.", "Keep the class name Main and the main method as they were.")
-            : PracticeResponse.Fail("runtime_error", "Your program stopped because of an error.", "Read your code again and check what each line does.");
 
     private static string BuildKey(string raw, (string Kind, string Name)? symbol, string code)
     {
@@ -94,41 +91,7 @@ public class FriendlyErrorService
     private Task<List<ErrorRule>> GetRulesAsync() =>
         _cache.GetOrCreateAsync("error-rules", async e =>
         {
-            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);   // edits in SSMS show up within 10 minutes
+            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);   // edits show up within 10 minutes
             return await _db.ErrorRules.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.SortOrder).ToListAsync();
         })!;
-
-        public sealed record Friendly(int? Line, string Message, string Help);
-
-    public async Task<Friendly> TranslateAsync(string stderr, string code)
-    {
-        var lines = stderr.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
-        for (var i = 0; i < lines.Length; i++)
-        {
-            var m = ErrorLine.Match(lines[i]);
-            if (!m.Success) continue;
-
-            var line = int.Parse(m.Groups[1].Value);
-            var raw = m.Groups[2].Value;
-            (string Kind, string Name)? symbol = null;
-            for (var j = i + 1; j < Math.Min(i + 6, lines.Length) && !lines[j].StartsWith("Practice.java:"); j++)
-            {
-                var s = SymbolLine.Match(lines[j]);
-                if (s.Success) { symbol = (s.Groups[1].Value, s.Groups[2].Value); break; }
-            }
-
-            var key = BuildKey(raw, symbol, code);
-            foreach (var rule in await GetRulesAsync())
-            {
-                Match rm;
-                try { rm = Regex.Match(key, rule.Pattern, RegexOptions.None, TimeSpan.FromMilliseconds(200)); }
-                catch (ArgumentException) { continue; }
-                catch (RegexMatchTimeoutException) { continue; }
-                if (rm.Success) return new Friendly(line, Fill(rule.Message, rm), Fill(rule.Help, rm));
-            }
-            return new Friendly(line, "This line doesn't look right.",
-                "Check this line for typos, missing symbols and capital letters.");
-        }
-        return new Friendly(null, "Java couldn't read your code.", "Check your brackets and quotation marks.");
-    }
 }

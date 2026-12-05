@@ -28,8 +28,24 @@ public static class GameRules
     };
 
     // A deck built in the deck builder is stored as one JSON array of cards.
-    public const int DeckCardMaxCount = 100;
+    public const int DeckMinCards = 1;
+    public const int DeckCardMaxCount = 50;
     public const int DeckCardsMaxJsonLength = 200_000;
+
+    // Per-card limits. These are checked on the server, never trusted from
+    // the browser, so a malformed deck cannot be stored.
+    public const int DeckQuestionMaxLength = 200;
+    public const int DeckOptionMaxLength = 60;       // multiple-choice options
+    public const int DeckMatchTextMaxLength = 40;    // matching item and answer
+    public const int DeckMinPairs = 2;
+    public const int DeckMaxPairs = 8;
+    public const int DeckCodeMaxLength = 1000;
+    public const int DeckMinBlanks = 1;
+    public const int DeckMaxBlanks = 5;
+    public const int DeckAnswerMaxLength = 40;       // blank answers and decoys
+    public const int DeckMaxDecoys = 5;
+
+    public static readonly string[] DeckShareValues = { "public", "private" };
 
     // Sharing and playing a deck.
     public const int DeckShareCodeLength = 6;

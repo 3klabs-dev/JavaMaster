@@ -805,7 +805,8 @@ function render() {
 
   let out = '<span>Run your code to see the output here.</span>';
   if (s.mode === 'running') out = 'Running your code\u2026';
-  else if (s.mode === 'wrong' && r) out = `<span class="err">${esc(r.message)}</span>`;
+  else if (s.mode === 'wrong' && r) out = r.error ? `<span class="err">${esc(r.error)}</span>`
+    : r.output ? esc(r.output) : `<span class="err">${esc(r.message)}</span>`;
   else if (s.mode === 'correct' && r) out = esc(r.output || '');
   $('out').innerHTML = out;
 
@@ -844,11 +845,11 @@ async function primary() {
   try {
     res = await api('/learn/questions/' + questions[s.i].id + '/check', {
       method: 'POST',
-      body: JSON.stringify({ nodeId: NODE_ID, answer: { text: answerText() } })
+      body: JSON.stringify({ nodeId: NODE_ID, answer: { text: answerText(), code: codeEl.value } })
     });
   } catch (e) {
     networkError = !e.status;
-    res = { correct: false, message: e.status ? e.message : "We couldn't reach the server. Check your connection and try again.", output: null };
+    res = { correct: false, message: e.status ? e.message : "We couldn't reach the server. Check your connection and try again.", error: null, output: null };
   }
   s.result = res;
   s.mode = res.correct ? 'correct' : 'wrong';

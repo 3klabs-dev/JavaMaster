@@ -11,6 +11,9 @@ StreakService.Configure(builder.Configuration["App:TimeZone"]);
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
     builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+    builder.Services.AddMemoryCache();
+    builder.Services.AddSingleton<JavaRunnerService>();
+    builder.Services.AddScoped<FriendlyErrorService>();
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(o =>

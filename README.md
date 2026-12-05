@@ -179,7 +179,7 @@ access rules.
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 50, Skipped: 0, Total: 50
+Passed! - Failed: 0, Passed: 52, Skipped: 0, Total: 52
 ```
 
 ### Automatic checks on GitHub
@@ -452,6 +452,22 @@ Whitespace around a typed answer is ignored, so `"  double  "` is the same as
 `"double"`.
 
 ---
+
+## The Practice compiler (optional)
+
+On a wrong Practice answer, the server can compile the learner's `Practice.java`
+and translate the first `javac` error into a friendly message. This is useful
+in a classroom demo, but it runs learner-supplied code on the server machine.
+
+It is **off by default**. To turn it on, set:
+
+```json
+"Practice": { "EnableCompiler": true }
+```
+
+and make sure a JDK (`javac` and `java`) is on `PATH`, or set `Java:BinPath` in
+`appsettings.json`. For a public deployment, run the compiler in a sandbox
+(for example a container with no network) rather than directly on the host.
 
 # The API at a glance
 

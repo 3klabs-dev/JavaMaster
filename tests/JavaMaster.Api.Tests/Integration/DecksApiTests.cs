@@ -60,6 +60,60 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateDeck_RejectsDuplicateOptions()
+    {
+        var response = await _client.PostAsJsonAsync("/api/decks", new
+        {
+            name = "Invalid deck",
+            cover = 1,
+            share = "private",
+            cards = new[]
+            {
+                new
+                {
+                    id = 1,
+                    type = "multiple-choice",
+                    question = "Pick one",
+                    options = new[] { "A", "A", "B", "C" },
+                    correct = 0
+                }
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("different", body.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task CreateDeck_StoresValidatedCards()
+    {
+        var response = await _client.PostAsJsonAsync("/api/decks", new
+        {
+            name = "Valid deck",
+            cover = 2,
+            share = "private",
+            cards = new[]
+            {
+                new
+                {
+                    id = 1,
+                    type = "multiple-choice",
+                    question = "Pick one",
+                    options = new[] { "A", "B", "C", "D" },
+                    correct = 1
+                }
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, body.GetProperty("items").GetInt32());
+        Assert.Equal(1, body.GetProperty("cards").GetArrayLength());
+        Assert.Equal(1, body.GetProperty("cards")[0].GetProperty("correct").GetInt32());
+    }
+
+    [Fact]
     public async Task PrivateDeck_IsHiddenFromAnotherPlayer()
     {
         var get = await _client.GetAsync($"/api/decks/{_factory.PrivateDeckId}");

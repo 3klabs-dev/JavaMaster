@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace JavaMaster.Api.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261108080338_AddDecks")]
-    partial class AddDecks
+    [Migration("20261205081916_AddFriendlyErrorRules")]
+    partial class AddFriendlyErrorRules
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -33,6 +33,10 @@ namespace JavaMaster.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Cards")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("CoverNumber")
                         .HasColumnType("int");
 
@@ -51,9 +55,6 @@ namespace JavaMaster.Api.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
 
-                    b.Property<int?>("OwnerId")
-                        .HasColumnType("int");
-
                     b.Property<int>("OwnerUserId")
                         .HasColumnType("int");
 
@@ -61,13 +62,230 @@ namespace JavaMaster.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.HasKey("Id");
+                    b.Property<string>("Share")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
-                    b.HasIndex("OwnerId");
+                    b.Property<string>("ShareCode")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("nvarchar(6)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
 
                     b.HasIndex("OwnerUserId");
 
+                    b.HasIndex("ShareCode")
+                        .IsUnique()
+                        .HasFilter("[ShareCode] <> ''");
+
                     b.ToTable("Decks");
+                });
+
+            modelBuilder.Entity("JavaMaster.Api.Entities.DeckStudySession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AnswersJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DeckId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeckId");
+
+                    b.HasIndex("UserId", "DeckId", "CompletedAt");
+
+                    b.ToTable("DeckStudySessions");
+                });
+
+            modelBuilder.Entity("JavaMaster.Api.Entities.ErrorRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Help")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Pattern")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ErrorRules");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Help = "Add the missing ; and run it again.",
+                            IsActive = true,
+                            Message = "Java needs a ; at the end of this line.",
+                            Pattern = "^';' expected",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Help = "Add a \" at the end of the text and run it again.",
+                            IsActive = true,
+                            Message = "This text is missing its closing quotation mark.",
+                            Pattern = "^unclosed string literal",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Help = "Write the type first, like int, double or String.",
+                            IsActive = true,
+                            Message = "\"{1}\" needs a type before it.",
+                            Pattern = "^cannot find symbol \\[variable (\\w+)\\] \\[missing-type\\]",
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Help = "{2} starts with a capital letter. Fix it and run it again.",
+                            IsActive = true,
+                            Message = "Java doesn't know \"{1}\". Did you mean \"{2}\"?",
+                            Pattern = "\\[(?:class|variable) (\\w+)\\] \\[did-you-mean (\\w+)\\]",
+                            SortOrder = 4
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Help = "Check the spelling and the capital letters.",
+                            IsActive = true,
+                            Message = "Java doesn't know the command \"{1}\".",
+                            Pattern = "^cannot find symbol \\[method (\\w+)\\]",
+                            SortOrder = 5
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Help = "Check the spelling and the capital letters.",
+                            IsActive = true,
+                            Message = "Java doesn't know the type \"{1}\".",
+                            Pattern = "^cannot find symbol \\[class (\\w+)\\]",
+                            SortOrder = 6
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Help = "If it's text, put it inside quotation marks. If it's a variable, create it first.",
+                            IsActive = true,
+                            Message = "Java doesn't know the name \"{1}\".",
+                            Pattern = "^cannot find symbol \\[variable (\\w+)\\]",
+                            SortOrder = 7
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Help = "Change int to double and run it again.",
+                            IsActive = true,
+                            Message = "An int can't hold decimals. Use double for numbers like 3.14.",
+                            Pattern = "possible lossy conversion from double to int",
+                            SortOrder = 8
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Help = "Check that the value matches the variable's type.",
+                            IsActive = true,
+                            Message = "A {1} value can't be stored in a {2} variable.",
+                            Pattern = "^incompatible types: (\\w+) cannot be converted to (\\w+)",
+                            SortOrder = 9
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Help = "Use a different name, or remove the second one.",
+                            IsActive = true,
+                            Message = "You already created a variable named \"{1}\".",
+                            Pattern = "^variable (\\w+) is already defined",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Help = "Did you forget a command such as System.out.println?",
+                            IsActive = true,
+                            Message = "This line isn't a complete instruction.",
+                            Pattern = "^not a statement",
+                            SortOrder = 11
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Help = "Check your curly braces { }.",
+                            IsActive = true,
+                            Message = "Some code is outside the class.",
+                            Pattern = "^class, interface, enum, or record expected",
+                            SortOrder = 12
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Help = "Every { needs a } to close it.",
+                            IsActive = true,
+                            Message = "A closing curly brace } is missing.",
+                            Pattern = "^reached end of file while parsing",
+                            SortOrder = 13
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Help = "Check this line for a missing symbol.",
+                            IsActive = true,
+                            Message = "Java expected a {1} here.",
+                            Pattern = "^'(.)' expected",
+                            SortOrder = 14
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Help = "Look for an extra or missing character, or check the spelling near this spot.",
+                            IsActive = true,
+                            Message = "Something on this line is out of place.",
+                            Pattern = "^(?:illegal start of (?:expression|type)|<identifier> expected)",
+                            SortOrder = 15
+                        });
                 });
 
             modelBuilder.Entity("JavaMaster.Api.Entities.LearnNode", b =>
@@ -161,6 +379,45 @@ namespace JavaMaster.Api.Migrations
                     b.ToTable("NodeQuestions");
                 });
 
+            modelBuilder.Entity("JavaMaster.Api.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "IsRead", "CreatedAt");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("JavaMaster.Api.Entities.Purchase", b =>
                 {
                     b.Property<int>("Id")
@@ -188,6 +445,8 @@ namespace JavaMaster.Api.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Purchases");
                 });
@@ -254,6 +513,8 @@ namespace JavaMaster.Api.Migrations
 
                     b.HasIndex("TopicId");
 
+                    b.HasIndex("Purpose", "IsActive");
+
                     b.ToTable("Questions");
                 });
 
@@ -285,6 +546,10 @@ namespace JavaMaster.Api.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId", "LearnNodeId", "IsCorrect", "CreatedAt");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("UserId", "LearnNodeId", "IsCorrect", "CreatedAt"), new[] { "QuestionId" });
 
                     b.ToTable("QuestionAttempts");
                 });
@@ -428,6 +693,9 @@ namespace JavaMaster.Api.Migrations
                     b.Property<bool>("NotifSoundOn")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("OnboardedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -506,6 +774,32 @@ namespace JavaMaster.Api.Migrations
                     b.ToTable("UserDailyChallenges");
                 });
 
+            modelBuilder.Entity("JavaMaster.Api.Entities.UserDeckProgress", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DeckId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BestAccuracy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LastPlayedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TimesCompleted")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId", "DeckId");
+
+                    b.HasIndex("DeckId");
+
+                    b.HasIndex("UserId", "LastPlayedAt");
+
+                    b.ToTable("UserDeckProgress");
+                });
+
             modelBuilder.Entity("JavaMaster.Api.Entities.UserInventory", b =>
                 {
                     b.Property<int>("UserId")
@@ -554,9 +848,30 @@ namespace JavaMaster.Api.Migrations
                 {
                     b.HasOne("JavaMaster.Api.Entities.User", "Owner")
                         .WithMany()
-                        .HasForeignKey("OwnerId");
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("JavaMaster.Api.Entities.DeckStudySession", b =>
+                {
+                    b.HasOne("JavaMaster.Api.Entities.Deck", "Deck")
+                        .WithMany()
+                        .HasForeignKey("DeckId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("JavaMaster.Api.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Deck");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("JavaMaster.Api.Entities.LearnNode", b =>
@@ -595,6 +910,17 @@ namespace JavaMaster.Api.Migrations
                     b.Navigation("Question");
                 });
 
+            modelBuilder.Entity("JavaMaster.Api.Entities.Notification", b =>
+                {
+                    b.HasOne("JavaMaster.Api.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("JavaMaster.Api.Entities.Question", b =>
                 {
                     b.HasOne("JavaMaster.Api.Entities.Topic", "Topic")
@@ -621,6 +947,25 @@ namespace JavaMaster.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("LearnNode");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("JavaMaster.Api.Entities.UserDeckProgress", b =>
+                {
+                    b.HasOne("JavaMaster.Api.Entities.Deck", "Deck")
+                        .WithMany()
+                        .HasForeignKey("DeckId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("JavaMaster.Api.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Deck");
 
                     b.Navigation("User");
                 });

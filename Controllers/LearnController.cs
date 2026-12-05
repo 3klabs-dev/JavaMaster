@@ -4,6 +4,7 @@ using JavaMaster.Api.Entities;
 using JavaMaster.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace JavaMaster.Api.Controllers;
 
@@ -13,7 +14,23 @@ public class LearnController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _me;
-    public LearnController(AppDbContext db, ICurrentUserService me) { _db = db; _me = me; }
+    private readonly JavaRunnerService _runner;
+    private readonly FriendlyErrorService _friendly;
+    private readonly IConfiguration _config;
+
+    public LearnController(
+        AppDbContext db,
+        ICurrentUserService me,
+        JavaRunnerService runner,
+        FriendlyErrorService friendly,
+        IConfiguration config)
+    {
+        _db = db;
+        _me = me;
+        _runner = runner;
+        _friendly = friendly;
+        _config = config;
+    }
 
     public record AnswerRequest(int NodeId, JsonElement Answer);
 
@@ -186,11 +203,83 @@ public class LearnController : ControllerBase
         var praise  = key.TryGetProperty("correctMessage", out var m) ? m.GetString() : null;
         var output  = key.TryGetProperty("output", out var o) ? o.GetString() : null;
 
+        if (correct)
+        {
+            return Ok(new
+            {
+                correct = true,
+                message = praise,
+                error = (string?)null,
+                output
+            });
+        }
+
+        // Wrong answer: if this is a practice question that sent code, compile
+        // it to explain what Java objected to. The compiler is optional and can
+        // be switched off with Practice:EnableCompiler.
+        var code = req.Answer.ValueKind == JsonValueKind.Object
+            && req.Answer.TryGetProperty("code", out var c)
+            && c.ValueKind == JsonValueKind.String
+                ? c.GetString()
+                : null;
+
+        string? error = null;
+        string? shown = null;
+        var help = q.Explanation;
+
+        var compilerEnabled = _config.GetValue<bool>("Practice:EnableCompiler");
+        if (compilerEnabled && !string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
+        {
+            RunResult? run = null;
+            try
+            {
+                run = await _runner.CompileAndRunAsync(code);
+            }
+            catch (Exception ex)
+            {
+                // javac or java could not start: no JDK on PATH and no Java:BinPath.
+                // The real cause (missing JDK) belongs in the server log, not in
+                // the learner's feedback.
+                Console.Error.WriteLine("Java runner failed: " + ex.Message);
+                error = "We couldn't run your code right now.";
+                help = "Your code is fine. Please try again in a moment.";
+            }
+
+            if (run != null)
+            {
+                switch (run.Stage)
+                {
+                    case RunStage.CompileError:
+                        var friendly = await _friendly.TranslateAsync(run.StdErr, code);
+                        error = friendly.Line is int line ? $"Line {line}: {friendly.Message}" : friendly.Message;
+                        help = friendly.Help;
+                        break;
+                    case RunStage.Ok:
+                        shown = run.StdOut;   // compiles, but the result is wrong
+                        break;
+                    case RunStage.Busy:
+                        error = "The server is busy right now.";
+                        help = "Wait a few seconds and try again.";
+                        break;
+                    case RunStage.CompileTimedOut:
+                    case RunStage.RunTimedOut:
+                        error = "Your code took too long to run.";
+                        help = "Check for a loop that never ends.";
+                        break;
+                    case RunStage.RuntimeError:
+                        error = "Your program stopped because of an error.";
+                        help = "Read your code again and check what each line does.";
+                        break;
+                }
+            }
+        }
+
         return Ok(new
         {
-            correct,
-            message = correct ? praise : q.Explanation,
-            output  = correct ? output : null
+            correct = false,
+            message = help,
+            error,
+            output = shown
         });
     }
 

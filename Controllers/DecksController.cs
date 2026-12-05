@@ -445,41 +445,16 @@ public class DecksController : ControllerBase
 
         if (req.Cards != null)
         {
-            // The builder saves the card list as JSON. Keep the important checks here
-            // (a real list, the allowed types, a size limit) so the API cannot be used
-            // to store an arbitrary blob.
-            if (req.Cards.Value.ValueKind != JsonValueKind.Array)
-                return new(null, "The cards must be a list.");
+            // The builder saves the card list as JSON. Every card is checked and
+            // rebuilt here, so the API cannot be used to store an arbitrary blob
+            // or a card the Study Deck page cannot grade.
+            if (!TryBuildCards(req.Cards.Value, out var cardsJson, out var count,
+                               out var types, out var cardError))
+                return new(null, cardError);
 
-            var cards = req.Cards.Value;
-            var count = cards.GetArrayLength();
-            if (count < 1)
-                return new(null, "Add at least one card.");
-            if (count > GameRules.DeckCardMaxCount)
-                return new(null, $"A deck can have at most {GameRules.DeckCardMaxCount} cards.");
-
-            var json = cards.GetRawText();
-            if (json.Length > GameRules.DeckCardsMaxJsonLength)
-                return new(null, "This deck is too large to save.");
-
-            var types = new List<string>();
-            foreach (var card in cards.EnumerateArray())
-            {
-                if (card.ValueKind != JsonValueKind.Object ||
-                    !card.TryGetProperty("type", out var typeElement) ||
-                    typeElement.ValueKind != JsonValueKind.String)
-                    return new(null, "Every card needs a type.");
-
-                var type = typeElement.GetString() ?? "";
-                if (!GameRules.DeckQuestionTypes.Contains(type))
-                    return new(null, $"Unknown card type: {type}");
-                if (!types.Contains(type)) types.Add(type);
-            }
-
-            deck.Cards = json;
+            deck.Cards = cardsJson;
             deck.ItemCount = count;
-            deck.QuestionTypes = JsonSerializer.Serialize(
-                GameRules.DeckQuestionTypes.Where(types.Contains));
+            deck.QuestionTypes = JsonSerializer.Serialize(types);
         }
         else if (isCreate)
         {
@@ -499,6 +474,250 @@ public class DecksController : ControllerBase
 
         return new(deck, null);
     }
+
+    // Validates and rebuilds the card list. The browser-sent JSON is never
+    // stored verbatim: only the fields the Study Deck page understands survive.
+    private static bool TryBuildCards(
+        JsonElement cards,
+        out string json,
+        out int count,
+        out string[] types,
+        out string? error)
+    {
+        json = "[]";
+        count = 0;
+        types = Array.Empty<string>();
+        error = null;
+
+        if (cards.ValueKind != JsonValueKind.Array)
+        {
+            error = "The cards must be a list.";
+            return false;
+        }
+
+        count = cards.GetArrayLength();
+        if (count < GameRules.DeckMinCards)
+        {
+            error = "Add at least one card.";
+            return false;
+        }
+        if (count > GameRules.DeckCardMaxCount)
+        {
+            error = $"A deck can have at most {GameRules.DeckCardMaxCount} cards.";
+            return false;
+        }
+
+        var list = new List<Dictionary<string, object?>>();
+        var seenTypes = new List<string>();
+        var index = 0;
+
+        foreach (var element in cards.EnumerateArray())
+        {
+            var built = BuildCard(element, index);
+            if (built.error != null)
+            {
+                error = built.error;
+                return false;
+            }
+
+            list.Add(built.card!);
+            if (!seenTypes.Contains(built.type)) seenTypes.Add(built.type);
+            index++;
+        }
+
+        json = JsonSerializer.Serialize(list);
+        if (json.Length > GameRules.DeckCardsMaxJsonLength)
+        {
+            error = "This deck is too large to save.";
+            return false;
+        }
+
+        types = GameRules.DeckQuestionTypes.Where(seenTypes.Contains).ToArray();
+        return true;
+    }
+
+    private static (Dictionary<string, object?>? card, string type, string? error) BuildCard(
+        JsonElement element, int index)
+    {
+        var label = $"Card {index + 1}: ";
+        if (element.ValueKind != JsonValueKind.Object)
+            return (null, "", label + "invalid card.");
+
+        var type = Str(element, "type");
+        if (!GameRules.DeckQuestionTypes.Contains(type))
+            return (null, type, label + "unknown question type.");
+
+        var question = Str(element, "question").Trim();
+        if (question.Length == 0)
+            return (null, type, label + "enter a question.");
+        if (question.Length > GameRules.DeckQuestionMaxLength)
+            return (null, type, label + $"question can be at most {GameRules.DeckQuestionMaxLength} characters.");
+
+        var card = new Dictionary<string, object?>
+        {
+            ["type"] = type,
+            ["question"] = question
+        };
+
+        // The deck builder uses numeric ids to identify cards while editing.
+        if (element.TryGetProperty("id", out var id))
+        {
+            if (id.ValueKind == JsonValueKind.Number && id.TryGetInt32(out var number))
+                card["id"] = number;
+            else if (id.ValueKind == JsonValueKind.String)
+                card["id"] = id.GetString();
+        }
+
+        string? error;
+        switch (type)
+        {
+            case "multiple-choice": error = ReadChoice(element, label, card); break;
+            case "true-false":      error = ReadTrueFalse(element, label, card); break;
+            case "matching":        error = ReadMatching(element, label, card); break;
+            case "fill-blank-code": error = ReadCode(element, label, false, card); break;
+            case "drag-drop-code":  error = ReadCode(element, label, true, card); break;
+            default:                error = label + "unknown question type."; break;
+        }
+
+        return error == null ? (card, type, null) : (null, type, error);
+    }
+
+    private static string? ReadChoice(JsonElement element, string label, Dictionary<string, object?> data)
+    {
+        var options = Arr(element, "options").Select(Trimmed).ToList();
+        if (options.Count != 4 || options.Any(o => o.Length == 0))
+            return label + "enter all 4 options.";
+        if (options.Any(o => o.Length > GameRules.DeckOptionMaxLength))
+            return label + $"each option can be at most {GameRules.DeckOptionMaxLength} characters.";
+        if (options.Distinct(StringComparer.OrdinalIgnoreCase).Count() != 4)
+            return label + "options must all be different.";
+
+        if (!element.TryGetProperty("correct", out var correctElement)
+            || correctElement.ValueKind != JsonValueKind.Number
+            || !correctElement.TryGetInt32(out var correct)
+            || correct < 0 || correct > 3)
+            return label + "choose the correct option.";
+
+        data["options"] = options;
+        data["correct"] = correct;
+        return null;
+    }
+
+    private static string? ReadTrueFalse(JsonElement element, string label, Dictionary<string, object?> data)
+    {
+        if (!element.TryGetProperty("answer", out var answer)
+            || (answer.ValueKind != JsonValueKind.True && answer.ValueKind != JsonValueKind.False))
+            return label + "choose True or False.";
+
+        data["answer"] = answer.GetBoolean();
+        return null;
+    }
+
+    private static string? ReadMatching(JsonElement element, string label, Dictionary<string, object?> data)
+    {
+        var raw = Arr(element, "pairs");
+        if (raw.Length < GameRules.DeckMinPairs || raw.Length > GameRules.DeckMaxPairs)
+            return label + $"use {GameRules.DeckMinPairs} to {GameRules.DeckMaxPairs} pairs.";
+
+        var pairs = new List<Dictionary<string, string>>();
+        foreach (var pair in raw)
+        {
+            var item = Str(pair, "item").Trim();
+            var answer = Str(pair, "answer").Trim();
+            if (item.Length == 0 || answer.Length == 0)
+                return label + "fill in every pair.";
+            if (item.Length > GameRules.DeckMatchTextMaxLength
+                || answer.Length > GameRules.DeckMatchTextMaxLength)
+                return label + $"pair text can be at most {GameRules.DeckMatchTextMaxLength} characters.";
+
+            pairs.Add(new Dictionary<string, string> { ["item"] = item, ["answer"] = answer });
+        }
+
+        if (pairs.Select(p => p["item"]).Distinct(StringComparer.OrdinalIgnoreCase).Count() != pairs.Count)
+            return label + "items must all be different.";
+        if (pairs.Select(p => p["answer"]).Distinct(StringComparer.OrdinalIgnoreCase).Count() != pairs.Count)
+            return label + "answers must all be different.";
+
+        data["pairs"] = pairs;
+        return null;
+    }
+
+    private static string? ReadCode(
+        JsonElement element, string label, bool withDecoys, Dictionary<string, object?> data)
+    {
+        var answers = Arr(element, "answers").Select(Trimmed).ToList();
+        if (answers.Count < GameRules.DeckMinBlanks || answers.Count > GameRules.DeckMaxBlanks)
+            return label + $"use {GameRules.DeckMinBlanks} to {GameRules.DeckMaxBlanks} blanks.";
+        if (answers.Any(a => a.Length == 0))
+            return label + "fill in every blank answer.";
+        if (answers.Any(a => a.Length > GameRules.DeckAnswerMaxLength))
+            return label + $"each answer can be at most {GameRules.DeckAnswerMaxLength} characters.";
+
+        var parts = new List<Dictionary<string, object?>>();
+        var usedBlanks = new List<int>();
+        var codeLength = 0;
+
+        foreach (var part in Arr(element, "parts"))
+        {
+            if (part.ValueKind != JsonValueKind.Object)
+                return label + "invalid code.";
+
+            if (part.TryGetProperty("blank", out var blank))
+            {
+                if (blank.ValueKind != JsonValueKind.Number || !blank.TryGetInt32(out var index))
+                    return label + "invalid blank.";
+                usedBlanks.Add(index);
+                parts.Add(new Dictionary<string, object?> { ["blank"] = index });
+            }
+            else
+            {
+                var text = Str(part, "text");
+                codeLength += text.Length;
+                parts.Add(new Dictionary<string, object?> { ["text"] = text });
+            }
+        }
+
+        if (usedBlanks.Count != answers.Count
+            || !usedBlanks.OrderBy(x => x).SequenceEqual(Enumerable.Range(0, answers.Count)))
+            return label + "each blank needs exactly one answer.";
+        if (codeLength > GameRules.DeckCodeMaxLength)
+            return label + $"code can be at most {GameRules.DeckCodeMaxLength} characters.";
+
+        data["parts"] = parts;
+        data["answers"] = answers;
+
+        if (!withDecoys) return null;
+
+        var decoys = Arr(element, "decoys").Select(Trimmed).Where(d => d.Length > 0).ToList();
+        if (decoys.Count > GameRules.DeckMaxDecoys)
+            return label + $"use at most {GameRules.DeckMaxDecoys} decoys.";
+        if (decoys.Any(d => d.Length > GameRules.DeckAnswerMaxLength))
+            return label + $"each decoy can be at most {GameRules.DeckAnswerMaxLength} characters.";
+        if (decoys.Distinct(StringComparer.Ordinal).Count() != decoys.Count)
+            return label + "decoys must all be different.";
+        if (decoys.Any(d => answers.Contains(d, StringComparer.Ordinal)))
+            return label + "a decoy cannot equal an answer.";
+
+        data["decoys"] = decoys;
+        return null;
+    }
+
+    private static string Str(JsonElement element, string property) =>
+        element.ValueKind == JsonValueKind.Object
+        && element.TryGetProperty(property, out var value)
+        && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? ""
+            : "";
+
+    private static JsonElement[] Arr(JsonElement element, string property) =>
+        element.ValueKind == JsonValueKind.Object
+        && element.TryGetProperty(property, out var value)
+        && value.ValueKind == JsonValueKind.Array
+            ? value.EnumerateArray().ToArray()
+            : Array.Empty<JsonElement>();
+
+    private static string Trimmed(JsonElement element) =>
+        element.ValueKind == JsonValueKind.String ? (element.GetString() ?? "").Trim() : "";
 
     private static object Summary(Deck deck, int userId)
     {
