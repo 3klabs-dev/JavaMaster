@@ -619,5 +619,11 @@
         });
     }
 
-    window.onload = boot;
+    // Run as soon as the DOM is ready. Waiting for window.load lets a slow
+// external font or image stop the whole lesson from starting.
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
 })();

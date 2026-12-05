@@ -716,12 +716,12 @@
 </head>
 <body>
   <div class="deck-gate" id="deckGate"><p>Loading deck…</p><a href="/pages/Lobby.html">Back to Lobby</a></div>
-  <audio id="bgMusic" loop><source src="/sounds/BG_music.mp3" type="audio/mpeg"></audio>
-  <audio id="correctSound"><source src="/sounds/correct_sound-efx.wav" type="audio/wav"></audio>
-  <audio id="wrongSound"><source src="/sounds/ui-mistake_sound-efx (2).wav" type="audio/wav"></audio>
-  <audio id="completedSound"><source src="/sounds/completed_sound-efx.wav" type="audio/wav"></audio>
-  <audio id="healSound"><source src="/sounds/hp-recharge_sound-efx (2).wav" type="audio/wav"></audio>
-  <audio id="hintSound"><source src="/sounds/hint_sound-efx.wav" type="audio/wav"></audio>
+  <audio preload="none" id="bgMusic" loop><source src="/sounds/BG_music.mp3" type="audio/mpeg"></audio>
+  <audio preload="none" id="correctSound"><source src="/sounds/correct_sound-efx.wav" type="audio/wav"></audio>
+  <audio preload="none" id="wrongSound"><source src="/sounds/ui-mistake_sound-efx (2).wav" type="audio/wav"></audio>
+  <audio preload="none" id="completedSound"><source src="/sounds/completed_sound-efx.wav" type="audio/wav"></audio>
+  <audio preload="none" id="healSound"><source src="/sounds/hp-recharge_sound-efx (2).wav" type="audio/wav"></audio>
+  <audio preload="none" id="hintSound"><source src="/sounds/hint_sound-efx.wav" type="audio/wav"></audio>
   <main class="deck">
 
     <div class="top-bar" id="topBar">
@@ -1851,7 +1851,7 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
     /* ---------- Gold coin burst (shared) ---------- */
     const coinFx = JMCoinBurst.create('coins');
 
-    window.onload = async () => {
+    (async () => {
       $("bgT").checked = pref("backgroundMusicEnabled");
       $("sfxT").checked = pref("soundEffectsEnabled");
       const ok = await loadDeck();
@@ -1860,7 +1860,7 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
       render();
       await loadInventory();
       render();
-    };
+    })();
   </script>
 </body>
 </html>

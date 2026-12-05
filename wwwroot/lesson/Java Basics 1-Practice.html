@@ -695,10 +695,10 @@ button:focus-visible {
   <div id="done" hidden></div>
 </div>
 <button class="btn" id="run" hidden>Run code</button>
-<audio id="bgMusic" loop><source src="/sounds/BG_music.mp3" type="audio/mpeg"></audio>
-<audio id="correctSound"><source src="/sounds/correct_sound-efx.wav" type="audio/wav"></audio>
-<audio id="wrongSound"><source src="/sounds/wrong_sound-efx.wav" type="audio/wav"></audio>
-<audio id="completedSound"><source src="/sounds/completed_sound-efx.wav" type="audio/wav"></audio>
+<audio preload="none" id="bgMusic" loop><source src="/sounds/BG_music.mp3" type="audio/mpeg"></audio>
+<audio preload="none" id="correctSound"><source src="/sounds/correct_sound-efx.wav" type="audio/wav"></audio>
+<audio preload="none" id="wrongSound"><source src="/sounds/wrong_sound-efx.wav" type="audio/wav"></audio>
+<audio preload="none" id="completedSound"><source src="/sounds/completed_sound-efx.wav" type="audio/wav"></audio>
 <div class="modal" id="settingsModal"><div class="card">
   <button class="x" onclick="closeModal('settingsModal')" aria-label="Close">×</button>
   <h2>Settings</h2>

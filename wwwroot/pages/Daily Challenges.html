@@ -179,10 +179,10 @@ body {
 </style>
 </head>
 <body>
-<audio id="bgMusic" loop><source src="/sounds/BG_music.mp3" type="audio/mpeg"></audio>
-<audio id="correctSound"><source src="/sounds/correct_sound-efx.wav" type="audio/wav"></audio>
-<audio id="wrongSound"><source src="/sounds/wrong_sound-efx.wav" type="audio/wav"></audio>
-<audio id="completedSound"><source src="/sounds/completed_sound-efx.wav" type="audio/wav"></audio>
+<audio preload="none" id="bgMusic" loop><source src="/sounds/BG_music.mp3" type="audio/mpeg"></audio>
+<audio preload="none" id="correctSound"><source src="/sounds/correct_sound-efx.wav" type="audio/wav"></audio>
+<audio preload="none" id="wrongSound"><source src="/sounds/wrong_sound-efx.wav" type="audio/wav"></audio>
+<audio preload="none" id="completedSound"><source src="/sounds/completed_sound-efx.wav" type="audio/wav"></audio>
 
 <div class="top-bar" id="topBar">
 <button onclick="goBack()" aria-label="Go back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
