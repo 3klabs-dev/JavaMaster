@@ -9,7 +9,8 @@ Every answer is checked on the server. The browser is only ever given the
 question — never the answer key.
 
 This README explains what the app is, how to run it, and how the main pieces fit
-together. 
+together. For the branch and pull-request workflow, see
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 > If you only want to run the app, follow **Steps 1–4** and stop there. The rest
 > explains how it works.
