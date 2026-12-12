@@ -20,8 +20,8 @@ public static class UserRowLock
 {
     public static async Task<User> AcquireAsync(AppDbContext db, ICurrentUserService me)
     {
-        // Make sure the player row exists first (CurrentUserService creates the
-        // test player on the very first request).
+        // Resolve the signed-in player before taking the lock. A request with no
+        // cookie stops here with 401, before any coins or XP are touched.
         var user = await me.GetAsync();
 
         // UPDLOCK = "I am going to update this row, so block other writers."

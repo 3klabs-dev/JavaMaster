@@ -128,9 +128,9 @@
                         </div>
                     </div>
 
-                    <!-- 7 · Test -->
+                    <!-- 7 · Final Test -->
                     <div class="lesson-node locked" data-step="7" data-node-id="7" data-type="test"
-                         data-href="/lesson/Test 1.html" data-in="right"
+                         data-href="/lesson/Test.html" data-in="right"
                          style="--x:489; --y:1578" tabindex="0" role="button">
                         <img src="/nodes/Test node.png" alt="Test">
                         <div class="lesson-label left" style="--lw:190px; --sw:165px">
@@ -148,6 +148,19 @@
                 <p>Core concepts for writing basic programs.</p>
                 <img src="/icons/opportunity.png" alt="Locked section door">
             </div>
+        </div>
+    </div>
+
+    <!-- Lesson Content modal: shown after an unlocked node is chosen -->
+    <div class="lc-overlay" id="lcOverlay" hidden>
+        <div class="lc-card" role="dialog" aria-modal="true" aria-labelledby="lcTitle">
+            <div class="lc-head">
+                <h3 id="lcTitle">Lesson Content</h3>
+                <img src="/icons/graduation cap with books.png" alt="cap with books" class="lc-icon">
+            </div>
+            <p class="lc-intro">In this lesson, you will learn:</p>
+            <ul class="lc-topics" id="lcTopics"></ul>
+            <button type="button" class="lc-start" id="lcStart">Start</button>
         </div>
     </div>
 
@@ -182,6 +195,51 @@
             practice: '/nodes/Practice node.png',
             test:     '/nodes/Test node.png'
         };
+
+        /* Lesson Content topics, by step number */
+        const LESSON_TOPICS = {
+            1: ['Output Statements', 'Print Methods'],
+            2: ['Variable Declaration', 'Variable Rules'],
+            3: ['Data Types', 'Type Usage'],
+            4: ['Printing Output', 'Creating Variables'],
+            5: ['Arithmetic Operators', 'Logical Operators'],
+            6: ['Using Operators', 'Evaluating Expressions'],
+            7: ['Java Basics Review', 'Problem Solving']
+        };
+
+        const lcOverlay = document.getElementById('lcOverlay');
+        const lcTopics  = document.getElementById('lcTopics');
+        const lcStart   = document.getElementById('lcStart');
+        let lcHref = null;
+
+        function openLessonContent(node) {
+            const step = parseInt(node.dataset.step, 10);
+            lcHref = node.dataset.href;
+            const done = node.classList.contains('completed');
+            const CHECK_SVG = '<svg class="lc-check" viewBox="0 0 24 24" aria-label="Completed" role="img"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+            lcTopics.innerHTML = '';
+            (LESSON_TOPICS[step] || []).forEach(t => {
+                const li = document.createElement('li');
+                const span = document.createElement('span');
+                span.textContent = t;
+                li.appendChild(span);
+                if (done) li.insertAdjacentHTML('beforeend', CHECK_SVG);
+                lcTopics.appendChild(li);
+            });
+
+            lcOverlay.hidden = false;
+            lcStart.focus();
+        }
+
+        function closeLessonContent() {
+            lcOverlay.hidden = true;
+            lcHref = null;
+        }
+
+        lcStart.addEventListener('click', () => { if (lcHref) window.location.href = lcHref; });
+        lcOverlay.addEventListener('click', e => { if (e.target === lcOverlay) closeLessonContent(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !lcOverlay.hidden) closeLessonContent(); });
 
         const stage  = document.getElementById('pathStage');
         const holder = document.getElementById('lessonPath');
@@ -221,9 +279,10 @@
                 node.classList.remove('locked', 'current', 'completed');
 
                 let state;
-                if (status[id] === 'Completed')      state = 'completed';
-                else if (status[id] === 'Unlocked')  state = 'current';
-                else                                  state = 'locked';
+                if (node.dataset.comingSoon === 'true') state = 'locked';
+                else if (status[id] === 'Completed')   state = 'completed';
+                else if (status[id] === 'Unlocked')    state = 'current';
+                else                                   state = 'locked';
 
                 node.classList.add(state);
                 node.dataset.state = state;
@@ -328,7 +387,7 @@
                     node.classList.add('shake');
                     return;
                 }
-                window.location.href = node.dataset.href;
+                openLessonContent(node);
             };
             node.addEventListener('click', open);
             node.addEventListener('keydown', e => {

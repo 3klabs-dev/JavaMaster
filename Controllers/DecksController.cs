@@ -374,6 +374,62 @@ public class DecksController : ControllerBase
         });
     }
 
+    // Leaderboard: one row per player, using their best passed run. Failed runs
+    // (at or below 40%) are left out. Your own row is returned even if it is
+    // outside the top ten.
+    [HttpGet("{id:int}/leaderboard")]
+    public async Task<IActionResult> Leaderboard(int id)
+    {
+        var user = await _me.GetAsync();
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        if (deck == null || (deck.OwnerUserId != user.Id && deck.Share != "public"))
+            return NotFound(new { error = "Deck not found." });
+
+        var ranks = await _db.Ranks.AsNoTracking().ToListAsync();
+
+        var rows = await _db.UserDeckProgress
+            .Where(p => p.DeckId == id && p.BestAccuracy > 40)
+            .Join(_db.Users.Where(u => !u.IsDeleted), p => p.UserId, u => u.Id,
+                  (p, u) => new
+                  {
+                      p.UserId,
+                      u.FullName,
+                      u.AvatarPath,
+                      u.TotalXp,
+                      p.BestAccuracy,
+                      p.LastPlayedAt
+                  })
+            .ToListAsync();
+
+        // Highest accuracy first; the earlier run wins a tie. The order is
+        // decided here, not in SQL, so the rank number and "isYou" stay in sync.
+        var board = rows
+            .OrderByDescending(r => r.BestAccuracy)
+            .ThenBy(r => r.LastPlayedAt)
+            .Select((r, i) =>
+            {
+                var rank = RankCalculator.For(r.TotalXp, ranks);
+                return new
+                {
+                    rank = i + 1,
+                    name = r.FullName,
+                    avatar = r.AvatarPath ?? MeController.DefaultAvatar,
+                    rankName = rank.Name,
+                    rankIcon = "/rank titles/" + rank.IconFile,
+                    accuracy = r.BestAccuracy,
+                    isYou = r.UserId == user.Id
+                };
+            })
+            .ToList();
+
+        return Ok(new
+        {
+            entries = board.Take(10),
+            you = board.FirstOrDefault(b => b.isYou),
+            players = board.Count
+        });
+    }
+
     private Task<DeckStudySession?> FindSessionAsync(int deckId, Guid sessionId, int userId) =>
         _db.DeckStudySessions.FirstOrDefaultAsync(s =>
             s.Id == sessionId && s.UserId == userId && s.DeckId == deckId);

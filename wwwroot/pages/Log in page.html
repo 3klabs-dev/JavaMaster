@@ -370,7 +370,7 @@
     <div id="forgotPasswordModal" class="modal">
         <div class="modal-content">
             <h2>Reset Password</h2>
-            <p>Enter your username or email to receive password reset instructions.</p>
+            <p>Password reset is not available yet. Ask your teacher or the Java Master team for help.</p>
             <input type="text" id="resetInput" class="modal-input" placeholder="Username or Email" required>
             <div class="modal-buttons">
                 <button class="modal-btn modal-btn-secondary" id="cancelBtn">Cancel</button>
@@ -379,14 +379,8 @@
         </div>
     </div>
 
+    <script src="/js/api.js"></script>
     <script>
-        // Store user accounts (in a real app, this would be in a database)
-        const users = {
-            'admin': 'password123',
-            'user1': 'mypassword',
-            'testuser': 'test123'
-        };
-
         const loginForm = document.getElementById('loginForm');
         const usernameInput = document.getElementById('username');
         const passwordInput = document.getElementById('password');
@@ -435,7 +429,7 @@
             const input = resetInput.value.trim();
             if (input) {
                 // In production, this would send a request to your backend
-                alert('Password reset instructions have been sent to your email!');
+                alert('Password reset is not available yet. Ask your teacher or the Java Master team for help.');
                 forgotPasswordModal.classList.remove('show');
                 resetInput.value = '';
             } else {
@@ -452,31 +446,38 @@
         });
 
         // Handle form submission
-        loginForm.addEventListener('submit', function(e) {
+        loginForm.addEventListener('submit', async function(e) {
             e.preventDefault();
-            
+
             // Hide previous error messages
             usernameError.classList.remove('show');
             passwordError.classList.remove('show');
             usernameInput.classList.remove('error');
             passwordInput.classList.remove('error');
-            
+
             const username = usernameInput.value.trim();
             const password = passwordInput.value;
-            
-            // Check if username exists and password matches
-            if (users[username] && users[username] === password) {
-            // Store login credentials in localStorage
-            localStorage.setItem('loggedInUsername', username);
-            localStorage.setItem('loggedInPassword', password);
-            // Successful login - redirect to welcome page
-            window.location.href = 'Onboard.html';
-            } else {
-                // Failed login - show error messages
+            const submit = loginForm.querySelector('button[type="submit"]');
+            submit.disabled = true;
+
+            try {
+                // The server checks the password and sets the login cookie.
+                const payload = await JM.login(username, password, false);
+
+                localStorage.setItem('loggedInUsername', payload.user.username);
+                localStorage.removeItem('loggedInPassword');
+
+                // A brand-new account still needs onboarding.
+                window.location.href = payload.user.onboarded ? 'Learn.html' : 'Onboard.html';
+            } catch (err) {
                 usernameInput.classList.add('error');
                 passwordInput.classList.add('error');
+                usernameError.textContent = err.message;
+                passwordError.textContent = err.message;
                 usernameError.classList.add('show');
                 passwordError.classList.add('show');
+            } finally {
+                submit.disabled = false;
             }
         });
 

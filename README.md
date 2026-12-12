@@ -46,6 +46,11 @@ You need two things:
 There is no `npm install` and no frontend build. The pages in `wwwroot` are plain
 files.
 
+A **JDK** is optional. It enables the friendly compiler feedback in Practice 1
+and Practice 2. Without it, those pages still work, and Practice 2 still gives
+question-specific hints. See
+[Practice feedback and the Java compiler](#practice-feedback-and-the-java-compiler).
+
 ---
 
 ## Step 1 — Install SQL Server
@@ -213,22 +218,29 @@ dotnet ef database update
 
 # Using the app
 
-## Signing in (temporary)
+## Signing in
 
-There is no real login yet. Every request is made as **Test Student**, so you can
-click straight into the app and everything works.
+Accounts are real. The **Sign up** page creates the account on the server, the
+password is stored hashed with ASP.NET Core's `PasswordHasher`, and logging in
+sets an HTTP-only `jm.auth` cookie. Every API request is resolved from that
+cookie, so each player has their own progress, coins, inventory, decks, and
+badges.
 
-The **Log in** and **Sign up** pages are placeholders. The Log in page accepts
-three hardcoded accounts (`admin` / `password123`, `user1` / `mypassword`,
-`testuser` / `test123`), but they only write to the browser's `localStorage`.
-They do not talk to the server and do not change which player the API treats you
-as.
+- A username is 3 to 30 letters, numbers, periods, or underscores.
+- A password must be at least 8 characters and include a letter, a number, and
+  a symbol.
+- Five failed logins for one username lock it for 15 minutes.
+- Login and signup are rate-limited per IP address.
+- Outside Development and Testing the cookie is HTTPS-only.
 
-When real authentication is added, it replaces `Services/CurrentUserService.cs`.
-The rest of the API should not need to change.
+The old shared **Test Student** row has no username, so it can no longer sign
+in. Create a new account to start fresh.
 
-> Because there is no real login, do not use real student information in the app
-> yet.
+> Progress that belonged to the old shared test player is not carried over to
+> new accounts.
+
+The login cookie is the only thing that identifies a player, so do not use real
+student information until the app is deployed behind HTTPS.
 
 ---
 
@@ -260,8 +272,10 @@ Finishing a lesson posts to `POST /api/learn/nodes/{id}/complete`. The server
 pays the XP and coins, unlocks the next lesson, and records the streak. None of
 that is written to `localStorage`.
 
-The browser only keeps the sound settings now (background music and sound
-effects). Notifications and the repair reminder live on the account.
+Sound preferences also live on the account. The Settings page reads and saves
+them with `PATCH /api/me/preferences`, and the same response appears under
+`preferences` in `GET /api/me`. Notifications and the repair reminder live on
+the account too.
 
 ---
 
@@ -453,6 +467,61 @@ Whitespace around a typed answer is ignored, so `"  double  "` is the same as
 
 ---
 
+## Practice feedback and the Java compiler
+
+Practice 1 and Practice 2 send the typed code to the server. When the answer is
+wrong, the server compiles the code to find out why:
+
+- A **syntax mistake** — a missing `;`, an unclosed quotation mark, a lowercase
+  `string` — is matched against the 15 friendly rules in the `ErrorRules` table.
+  The message and the help text appear in the output panel.
+- If the code compiles but the answer is still wrong, the output panel shows
+  what the code actually printed, and the normal question explanation appears
+  in the mascot bubble. Practice 2 follows exactly the same rule as Practice 1:
+  there are no special per-question hints.
+- If the server cannot compile because no JDK is installed, both practices say
+  the compiler is unavailable. Nothing crashes.
+
+The compiler needs a JDK (`javac` and `java`). Install one, for example:
+
+```powershell
+winget install --id Microsoft.OpenJDK.21
+```
+
+Then open a new terminal and restart the app. If the JDK is not on `PATH`, set
+`Java:BinPath` in `appsettings.json` (or in user-secrets) to its `bin` folder.
+The `Java__BinPath` environment variable works too.
+
+The 15 rules live in the `ErrorRules` table. A teacher can edit or disable a row
+in SSMS, and the change appears within 10 minutes without a redeploy.
+
+> **Security:** this runs learner code on the server. It is fine for development
+> and a school demo. For a public site, run `javac`/`java` inside an isolated
+> container with no network and with memory/CPU limits, or use a service such as
+> Judge0.
+
+## The Final Test (Project question)
+
+The last node is a guided five-step project called **Student Information**. The
+page is `wwwroot/lesson/Test.html`.
+
+Only the last step is checked. The server compiles and runs the whole program,
+then `Services/ProjectChecker.cs` verifies that it contains the required
+declarations and prints exactly the five expected lines. A syntax mistake uses
+the same 15 compiler rules as the practices, so the learner sees the friendly
+line number and message in the output panel.
+
+The question is a `Project` type, seeded by `Data/TestContent.cs` and linked to
+node 7. The node shows **Test** on the Learn path.
+
+## Deck loading screen
+
+Choosing **Study deck** from the Deck overview first opens
+`wwwroot/pages/Loading-screen.html`. After a short animation it continues to
+`Study-deck.html?id=...`. The study page fades in.
+
+---
+
 # The API at a glance
 
 `GET` reads something. `POST` does something. `PATCH` updates part of something.
@@ -460,11 +529,21 @@ Whitespace around a typed answer is ignored, so `"  double  "` is the same as
 | Method | Route | What it does |
 |---|---|---|
 | GET | `/health` | service and database health |
-| GET | `/api/me` | the player: coins, XP, rank, streak, inventory, profile |
+| POST | `/api/auth/signup` | create an account and sign in |
+| POST | `/api/auth/login` | sign in and set the login cookie |
+| POST | `/api/auth/logout` | clear the login cookie |
+| GET | `/api/auth/password-policy` | the password rules for the sign-up checklist |
+| GET | `/api/me` | the player: coins, XP, rank, streak, inventory, profile, preferences |
 | PATCH | `/api/me/profile` | save the name, school, grade, or avatar |
+| PATCH | `/api/me/preferences` | save music, SFX, and notification sound |
+| POST | `/api/me/password` | change the password and sign out other devices |
+| POST | `/api/me/delete` | soft-delete the account and clear personal fields |
 | POST | `/api/me/items/use` | spend a hint or heal potion |
 | GET | `/api/notifications` | the player's notifications and unread count |
 | POST | `/api/notifications/read` | mark all notifications as read |
+| POST | `/api/notifications/{id}/read` | mark one notification as read |
+| POST | `/api/notifications/{id}/unread` | mark one notification as unread |
+| DELETE | `/api/notifications/{id}` | delete one notification |
 | DELETE | `/api/notifications` | clear the player's notifications |
 | GET | `/api/decks` | the player's own decks |
 | GET | `/api/decks/{id}` | one deck; only the owner gets its cards |
@@ -478,6 +557,7 @@ Whitespace around a typed answer is ignored, so `"  double  "` is the same as
 | POST | `/api/decks/{id}/reveal` | reveal a card answer |
 | POST | `/api/decks/{id}/hint` | name one wrong option |
 | POST | `/api/decks/{id}/complete` | finish a deck and collect its rewards |
+| GET | `/api/decks/{id}/leaderboard` | best run per player for a deck |
 | GET | `/api/learn/path` | every node with its state: Completed, Unlocked, or Locked |
 | GET | `/api/learn/nodes/{id}` | one node and its questions |
 | POST | `/api/learn/questions/{id}/check` | grade an answer |
@@ -490,6 +570,9 @@ Whitespace around a typed answer is ignored, so `"  double  "` is the same as
 
 All timestamps in responses are UTC and end in `Z`, so the browser shows the
 correct local date and time.
+
+> The account, Settings, and Notifications contract for the frontend team lives
+> in [`docs/accounts-api.md`](docs/accounts-api.md).
 
 There is also a `JavaMaster.Api.http` file with ready-to-send example requests
 for the main endpoints.
@@ -588,13 +671,11 @@ dotnet run --project JavaMaster.Api.csproj --launch-profile http -- --urls http:
 
 # Known gaps
 
-- **No real login.** Every request is Test Student. The Log in and Sign up pages
-  are placeholders.
+- **Password reset is not built yet.** The Log in page's "Forgot password?" link
+  is still a placeholder. Change password and delete account do work
+  (`POST /api/me/password`, `POST /api/me/delete`).
 - **The Learn page still uses a fixed layout.** The API owns the path, but
   `Learn.html` has seven hardcoded nodes. Adding a new lesson in the database
   will not show it until the page is made data-driven.
-- **Java Basics 2 and Test have no questions yet.** Their Practice 2 and Test 1
-  pages are not built, so those nodes stay locked placeholders for now.
 - **Join Quiz / multiplayer is still a prototype.** It accepts a code but does
   not connect to a live game yet.
-- **Some settings are still browser-only** — sound preferences.

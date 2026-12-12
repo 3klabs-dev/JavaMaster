@@ -26,6 +26,7 @@ public class AppDbContext : DbContext
     public DbSet<UserDeckProgress> UserDeckProgress => Set<UserDeckProgress>();
     public DbSet<DeckStudySession> DeckStudySessions => Set<DeckStudySession>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ErrorRule> ErrorRules => Set<ErrorRule>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -36,6 +37,12 @@ public class AppDbContext : DbContext
             e.Property(u => u.Role).HasConversion<string>().HasMaxLength(20);
             e.Property(u => u.Email).HasMaxLength(200);
             e.Property(u => u.MicrosoftObjectId).HasMaxLength(100);
+            e.Property(u => u.Username).HasMaxLength(30);
+            e.Property(u => u.PasswordHash).HasMaxLength(500);
+            e.Property(u => u.SecurityStamp).HasMaxLength(64);
+            // Existing rows and the old shared test player have no username, so
+            // the unique index only covers real accounts.
+            e.HasIndex(u => u.Username).IsUnique().HasFilter("[Username] IS NOT NULL");
             e.Property(u => u.School).HasMaxLength(100);
             e.Property(u => u.Grade).HasMaxLength(50);
             e.Property(u => u.AvatarPath).HasMaxLength(100);
@@ -145,6 +152,12 @@ public class AppDbContext : DbContext
             e.Property(x => x.Type).HasMaxLength(30);
             // The bell reads unread notifications for one player, newest first.
             e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
+        });
+
+        b.Entity<ErrorRule>(e =>
+        {
+            // The 15 starting friendly compiler-error messages.
+            e.HasData(ErrorRuleSeed.All);
         });
     }
 }

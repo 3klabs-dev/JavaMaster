@@ -15,7 +15,7 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _factory.SeedAsync();
-        _client = _factory.CreateClient();
+        _client = await _factory.CreateSignedInClientAsync();
     }
 
     public Task DisposeAsync()
@@ -37,7 +37,7 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     {
         using var factory = new ApiFactory();
         await factory.SeedAsync();
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateSignedInClientAsync();
 
         var buy = await client.PostAsJsonAsync("/api/shop/buy", new { code = "HINT", packSize = 5 });
         buy.EnsureSuccessStatusCode();
@@ -112,6 +112,36 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
 
         Assert.NotEqual(1, index);   // 1 is the correct option
         Assert.True(body.GetProperty("quantity").GetInt32() < 10);   // one hint was spent
+    }
+
+    [Fact]
+    public async Task Leaderboard_ShowsTheBestPassedRun_WithRankAndIcon()
+    {
+        var study = await StartStudyAsync();
+        Assert.True(await CheckAsync(study.SessionId, selected: 1));
+
+        var complete = await _client.PostAsJsonAsync(
+            $"/api/decks/{_factory.PublicDeckId}/complete",
+            new { sessionId = study.SessionId });
+        complete.EnsureSuccessStatusCode();
+
+        var board = await _client.GetFromJsonAsync<JsonElement>(
+            $"/api/decks/{_factory.PublicDeckId}/leaderboard");
+
+        var entries = board.GetProperty("entries");
+        Assert.True(entries.GetArrayLength() >= 1);
+
+        var me = entries.EnumerateArray().First(e => e.GetProperty("isYou").GetBoolean());
+        Assert.Equal(100, me.GetProperty("accuracy").GetInt32());
+        Assert.False(string.IsNullOrEmpty(me.GetProperty("rankName").GetString()));
+        Assert.StartsWith("/rank titles/", me.GetProperty("rankIcon").GetString());
+    }
+
+    [Fact]
+    public async Task Leaderboard_ForAPrivateDeck_IsHiddenFromAnotherPlayer()
+    {
+        var response = await _client.GetAsync($"/api/decks/{_factory.PrivateDeckId}/leaderboard");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     private async Task<(Guid SessionId, JsonElement Body)> StartStudyAsync()

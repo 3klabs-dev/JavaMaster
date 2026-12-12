@@ -1,6 +1,10 @@
+using JavaMaster.Api.Constants;
 using JavaMaster.Api.Data;
+using JavaMaster.Api.Entities;
 using JavaMaster.Api.Services;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace JavaMaster.Api.Controllers;
@@ -11,7 +15,15 @@ public class MeController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _me;
-    public MeController(AppDbContext db, ICurrentUserService me) { _db = db; _me = me; }
+    private readonly IAuthCookieService _auth;
+    private readonly PasswordHasher<User> _hasher = new();
+
+    public MeController(AppDbContext db, ICurrentUserService me, IAuthCookieService auth)
+    {
+        _db = db;
+        _me = me;
+        _auth = auth;
+    }
 
     // The avatars the app ships with. A profile can only point at one of these,
     // so a bad path can never end up in the navbar of every page.
@@ -76,6 +88,9 @@ public class MeController : ControllerBase
         return Ok(new
         {
             fullName = user.FullName,
+            username = user.Username,
+            email = user.Email,
+            hasPassword = user.PasswordHash != null,
             school = user.School,
             grade = user.Grade,
             avatar = user.AvatarPath ?? DefaultAvatar,
@@ -99,10 +114,19 @@ public class MeController : ControllerBase
             lostStreak = missedDays > 0 ? user.CurrentStreak : 0,  // the "14" in "Repair 14-day streak"
             canRepairStreak,
             inventory = inventory.ToDictionary(x => x.Code, x => x.Quantity),
-            badges
+            badges,
+            preferences = new
+            {
+                musicOn = user.MusicOn,
+                sfxOn = user.SfxOn,
+                notifSoundOn = user.NotifSoundOn
+            }
         });
     }
 
+    public record PreferencesRequest(bool? MusicOn, bool? SfxOn, bool? NotifSoundOn);
+    public record PasswordChangeRequest(string? CurrentPassword, string? NewPassword);
+    public record DeleteAccountRequest(string? Password);
     public record ProfileRequest(string? FullName, string? School, string? Grade, string? Avatar, bool? Onboarded);
     public record UseItemRequest(string? Code, int Quantity);
 
@@ -143,6 +167,110 @@ public class MeController : ControllerBase
         await tx.CommitAsync();
 
         return Ok(new { code, quantity = inventory.Quantity });
+    }
+
+    // Saves the sound preferences. A field that is left out stays as it is.
+    [HttpPatch("preferences")]
+    public async Task<IActionResult> UpdatePreferences([FromBody] PreferencesRequest? req)
+    {
+        if (req == null) return BadRequest(new { error = "Missing preferences." });
+
+        var user = await _me.GetAsync();
+
+        if (req.MusicOn is bool music) user.MusicOn = music;
+        if (req.SfxOn is bool sfx) user.SfxOn = sfx;
+        if (req.NotifSoundOn is bool notif) user.NotifSoundOn = notif;
+
+        await _db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            musicOn = user.MusicOn,
+            sfxOn = user.SfxOn,
+            notifSoundOn = user.NotifSoundOn
+        });
+    }
+
+    // Changes the password and rotates the security stamp, which signs every
+    // other device out. This browser is signed back in with the new stamp.
+    [HttpPost("password")]
+    [EnableRateLimiting(AuthPolicies.Auth)]
+    public async Task<IActionResult> ChangePassword([FromBody] PasswordChangeRequest? req)
+    {
+        var user = await _me.GetAsync();
+
+        if (user.PasswordHash == null)
+            return BadRequest(new { error = "This account does not use a password." });
+
+        if (!PasswordPolicy.TryValidate(req?.NewPassword, out var policyError))
+            return BadRequest(new { error = policyError });
+
+        var current = req?.CurrentPassword ?? "";
+        if (_hasher.VerifyHashedPassword(user, user.PasswordHash, current)
+            == PasswordVerificationResult.Failed)
+        {
+            return Unauthorized(new { error = "Your current password is not correct." });
+        }
+
+        if (_hasher.VerifyHashedPassword(user, user.PasswordHash, req!.NewPassword!)
+            != PasswordVerificationResult.Failed)
+        {
+            return BadRequest(new { error = "Your new password must be different from the current one." });
+        }
+
+        user.PasswordHash = _hasher.HashPassword(user, req.NewPassword!);
+        user.SecurityStamp = AuthCookieService.NewSecurityStamp();
+        await _db.SaveChangesAsync();
+
+        // Keep this browser signed in; the stamp change invalidates the others.
+        var persistent = await _auth.WasPersistentAsync();
+        await _auth.SignInAsync(user, persistent);
+
+        return Ok(new { message = "Password changed. Other devices were signed out." });
+    }
+
+    // Soft-deletes the account: the row stays so decks and history keep their
+    // foreign keys, but every personal field is cleared and login is disabled.
+    [HttpPost("delete")]
+    [EnableRateLimiting(AuthPolicies.Auth)]
+    public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountRequest? req)
+    {
+        var user = await _me.GetAsync();
+
+        if (user.PasswordHash != null &&
+            _hasher.VerifyHashedPassword(user, user.PasswordHash, req?.Password ?? "")
+                == PasswordVerificationResult.Failed)
+        {
+            return Unauthorized(new { error = "Your password is not correct." });
+        }
+
+        // Personal notifications go; game history stays anonymized.
+        var notifications = await _db.Notifications
+            .Where(n => n.UserId == user.Id)
+            .ToListAsync();
+        _db.Notifications.RemoveRange(notifications);
+
+        // Decks remain for players who already study them, but stop being public.
+        var decks = await _db.Decks
+            .Where(d => d.OwnerUserId == user.Id)
+            .ToListAsync();
+        foreach (var deck in decks) deck.Share = "private";
+
+        user.IsDeleted = true;
+        user.Username = null;
+        user.PasswordHash = null;
+        user.SecurityStamp = AuthCookieService.NewSecurityStamp();
+        user.FullName = "Deleted player";
+        user.Email = $"deleted-{user.Id}@deleted.invalid";
+        user.MicrosoftObjectId = $"deleted:{user.Id}";
+        user.School = null;
+        user.Grade = null;
+        user.AvatarPath = null;
+
+        await _db.SaveChangesAsync();
+        await _auth.SignOutAsync();
+
+        return Ok(new { deleted = true });
     }
 
     // Saves the profile. A field that is left out stays as it is, and a field sent

@@ -7,6 +7,15 @@ public class User
     public string Email { get; set; } = "";
     public string? StudentNumber { get; set; }
     public string FullName { get; set; } = "";
+
+    // Username + password login. The password is stored hashed, never as typed.
+    public string? Username { get; set; }
+    public string? PasswordHash { get; set; }
+
+    // Changes on every password change or account deletion. Cookies carrying an
+    // older value are treated as signed out.
+    public string? SecurityStamp { get; set; }
+
     public UserRole Role { get; set; } = UserRole.Student;
 
     // The profile the learner edits on the profile page.

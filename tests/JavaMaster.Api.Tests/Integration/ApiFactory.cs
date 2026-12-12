@@ -1,7 +1,9 @@
 using System.Text.Json;
+using System.Net.Http.Json;
 using JavaMaster.Api.Data;
 using JavaMaster.Api.Entities;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -17,6 +19,9 @@ namespace JavaMaster.Api.Tests.Integration;
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
+    public const string TestUsername = "teststudent";
+    public const string TestPassword = "Test1234!";
+
     private readonly string _databaseName = "JavaMasterTests-" + Guid.NewGuid();
     private bool _seeded;
 
@@ -45,13 +50,22 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.EnsureCreatedAsync();
 
+        // RankCalculator needs at least one rank, and the real app seeds these
+        // at startup. The test host skips startup seeding, so add them here.
+        db.Ranks.AddRange(
+            new Rank { Name = "Starter", MinXp = 0, MaxXp = 300, IconFile = "starter.png" },
+            new Rank { Name = "Legend", MinXp = 300, MaxXp = 999999, IconFile = "legend.png" });
+        await db.SaveChangesAsync();
+
         var me = new User
         {
+            Username = TestUsername,
             MicrosoftObjectId = "test-user",
             Email = "test.student@example.com",
             FullName = "Test Student",
             Coins = 80
         };
+        me.PasswordHash = new PasswordHasher<User>().HashPassword(me, TestPassword);
         var owner = new User
         {
             MicrosoftObjectId = "owner",
@@ -119,5 +133,23 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         PrivateDeckId = privateDeck.Id;
         PublicDeckId = publicDeck.Id;
         _seeded = true;
+    }
+
+    /// <summary>
+    /// A client that has signed in as the seeded test student, so it can call
+    /// the authenticated API the way the browser does.
+    /// </summary>
+    public async Task<HttpClient> CreateSignedInClientAsync()
+    {
+        await SeedAsync();
+
+        var client = CreateClient();
+        var login = await client.PostAsJsonAsync("/api/auth/login", new
+        {
+            username = TestUsername,
+            password = TestPassword
+        });
+        login.EnsureSuccessStatusCode();
+        return client;
     }
 }

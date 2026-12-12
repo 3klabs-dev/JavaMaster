@@ -13,7 +13,17 @@ public class LearnController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _me;
-    public LearnController(AppDbContext db, ICurrentUserService me) { _db = db; _me = me; }
+    private readonly JavaRunnerService _runner;
+    private readonly FriendlyErrorService _friendly;
+
+    public LearnController(AppDbContext db, ICurrentUserService me,
+                           JavaRunnerService runner, FriendlyErrorService friendly)
+    {
+        _db = db;
+        _me = me;
+        _runner = runner;
+        _friendly = friendly;
+    }
 
     public record AnswerRequest(int NodeId, JsonElement Answer);
 
@@ -174,7 +184,32 @@ public class LearnController : ControllerBase
         var q = await _db.Questions.FindAsync(questionId);
         if (q == null) return NotFound(new { error = "Question not found." });
 
-        var correct = AnswerChecker.IsCorrect(q, req.Answer);
+        var code = req.Answer.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String
+            ? c.GetString() : null;
+
+        RunResult? run = null;
+        var runnerFailed = false;
+        bool correct;
+
+        if (q.Type == QuestionType.Project)
+        {
+            // The Final Test is graded by compiling and running the whole project.
+            if (!string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
+            {
+                try { run = await _runner.CompileAndRunAsync(code); }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine("Java runner failed: " + ex.Message);
+                    runnerFailed = true;
+                }
+            }
+            correct = run?.Stage == RunStage.Ok && ProjectChecker.IsCorrect(code!, run.StdOut);
+        }
+        else
+        {
+            correct = AnswerChecker.IsCorrect(q, req.Answer);
+        }
+
         _db.QuestionAttempts.Add(new QuestionAttempt
         {
             UserId = user.Id, QuestionId = q.Id, LearnNodeId = req.NodeId,
@@ -184,14 +219,77 @@ public class LearnController : ControllerBase
 
         var key = JsonSerializer.Deserialize<JsonElement>(q.AnswerKey);
         var praise  = key.TryGetProperty("correctMessage", out var m) ? m.GetString() : null;
-        var output  = key.TryGetProperty("output", out var o) ? o.GetString() : null;
+        var expectedOutput = key.TryGetProperty("output", out var o) ? o.GetString() : null;
 
-        return Ok(new
+        if (correct)
+            return Ok(new
+            {
+                correct = true,
+                message = praise,
+                error = (string?)null,
+                output = q.Type == QuestionType.Project ? run?.StdOut : expectedOutput
+            });
+
+        string? error = null, shown = null;
+        var help = q.Explanation;
+
+        // The answer was wrong. Compile the learner's code to find out why.
+        if (!string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
         {
-            correct,
-            message = correct ? praise : q.Explanation,
-            output  = correct ? output : null
-        });
+            if (run == null && !runnerFailed)
+            {
+                try { run = await _runner.CompileAndRunAsync(code); }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine("Java runner failed: " + ex.Message);
+                    runnerFailed = true;
+                }
+            }
+
+            if (runnerFailed)
+            {
+                error = "We couldn't run your code right now.";
+                help  = "Your code is fine. Please try again in a moment.";
+            }
+            else if (run != null)
+            {
+                switch (run.Stage)
+                {
+                    case RunStage.CompileError:
+                        var friendly = await _friendly.TranslateAsync(run.StdErr, code);
+                        error = friendly.Line is int line ? $"Line {line}: {friendly.Message}" : friendly.Message;
+                        help  = friendly.Help;
+                        break;
+
+                    case RunStage.Ok:
+                        shown = run.StdOut;   // compiles, but the answer is still wrong
+                        break;
+
+                    case RunStage.Unavailable:
+                        error = "We couldn't run your code right now.";
+                        help  = "Your code is fine. Please try again in a moment.";
+                        break;
+
+                    case RunStage.Busy:
+                        error = "The server is busy right now.";
+                        help  = "Wait a few seconds and try again.";
+                        break;
+
+                    case RunStage.CompileTimedOut:
+                    case RunStage.RunTimedOut:
+                        error = "Your code took too long to run.";
+                        help  = "Check for a loop that never ends.";
+                        break;
+
+                    case RunStage.RuntimeError:
+                        error = "Your program stopped because of an error.";
+                        help  = "Read your code again and check what each line does.";
+                        break;
+                }
+            }
+        }
+
+        return Ok(new { correct = false, message = help, error, output = shown });
     }
 
     [HttpPost("nodes/{nodeId}/complete")]

@@ -658,7 +658,7 @@ button:focus-visible {
     <p>Welcome to Java Basics 1 Practice!</p>
     <p>Here you'll type real Java code. There are 5 short tasks, and each one checks what you wrote.</p>
   </div>
-  <button class="btn mid" id="start">Next</button>
+  <button class="btn mid" id="start" disabled>Loading…</button>
 </div>
 
 <div id="practice" hidden>
@@ -793,6 +793,7 @@ function hlLine(l) {
 
 function render() {
   const q = questions[s.i];
+  if (!q) return;
   const p = payloadOf(q);
   const r = s.result;
   $('progress').innerHTML = questions.map((_, k) => `<i class="${k <= s.i ? 'on' : ''}"></i>`).join('');
@@ -805,7 +806,8 @@ function render() {
 
   let out = '<span>Run your code to see the output here.</span>';
   if (s.mode === 'running') out = 'Running your code\u2026';
-  else if (s.mode === 'wrong' && r) out = `<span class="err">${esc(r.message)}</span>`;
+  else if (s.mode === 'wrong' && r) out = r.error ? `<span class="err">${esc(r.error)}</span>`
+    : r.output ? esc(r.output) : `<span class="err">${esc(r.message)}</span>`;
   else if (s.mode === 'correct' && r) out = esc(r.output || '');
   $('out').innerHTML = out;
 
@@ -844,7 +846,7 @@ async function primary() {
   try {
     res = await api('/learn/questions/' + questions[s.i].id + '/check', {
       method: 'POST',
-      body: JSON.stringify({ nodeId: NODE_ID, answer: { text: answerText() } })
+      body: JSON.stringify({ nodeId: NODE_ID, answer: { text: answerText(), code: codeEl.value } })
     });
   } catch (e) {
     networkError = !e.status;
@@ -959,8 +961,11 @@ async function boot() {
     const node = await api('/learn/nodes/' + NODE_ID);
     questions = node.questions || [];
     if (!questions.length) throw new Error('This practice has no questions yet.');
+    $('start').disabled = false;
+    $('start').textContent = 'Next';
   } catch (err) {
     $('start').hidden = true;
+    $('start').disabled = true;
     document.querySelector('#intro .fin-text').innerHTML = '<p>' + esc(err.status === 403
       ? 'This practice is still locked. Finish the lesson before it to unlock it.'
       : (err.message || 'This practice could not be loaded.')) + '</p>';
@@ -968,6 +973,7 @@ async function boot() {
 }
 
 $('start').addEventListener('click', () => {
+  if (!questions.length) return;
   $('intro').hidden = true; $('practice').hidden = false; $('run').hidden = false;
   s.i = 0; loadItem();
 });
