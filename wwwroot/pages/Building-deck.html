@@ -12,7 +12,7 @@
 
 <header class="topbar">
     <a class="back" href="/pages/Lobby.html"><img src="/icons/goback.png" alt="Back to Lobby"></a>
-    <input class="deck-title" id="deckTitle" type="text" value="Untitled Deck" maxlength="40" autocomplete="off" aria-label="Deck name">
+    <input class="deck-title" id="deckTitle" type="text" value="Untitled Deck" maxlength="30" autocomplete="off" aria-label="Deck name">
     <button type="button" class="publish-btn" id="publishBtn" disabled title="Add at least one card to publish">Publish</button>
 </header>
 
@@ -292,6 +292,7 @@ function refreshModal() {
 }
 
 function openModal() {
+    if (editingId === null && cards.length >= MAX_CARDS) return;
     lastFocus = document.activeElement;
     picked = current;
     buildList();
@@ -339,6 +340,7 @@ let editingId = null;   // card being edited on the left
 let confirmId = null;   // card showing the delete warning
 let newCardId = null;   // card that was just added, so only it animates
 const MIN_CARDS = 1;    // cards needed before Publish turns on
+const MAX_CARDS = 35;   // keep in sync with GameRules.DeckCardMaxCount
 let correct = -1;       // index (0-3) of the correct option in the form
 
 const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
@@ -415,6 +417,7 @@ function resetForm() {
 
 function saveCard() {
     if ($('saveCardBtn').disabled) return;
+    if (editingId === null && cards.length >= MAX_CARDS) return;
     const { q, opts } = formValues();
     const data = { type: 'multiple-choice', question: q, options: opts, correct: correct };
     if (editingId !== null) Object.assign(cards.find(c => c.id === editingId), data);
@@ -527,6 +530,10 @@ function buildConfirm(id) {
 
 function renderCards() {
     $('cardCount').textContent = cards.length;
+    const full = cards.length >= MAX_CARDS;
+    $('addCardBtn').disabled = full;
+    $('addCardBtn').title = full ? 'A deck can have at most ' + MAX_CARDS + ' cards.' : '';
+    $('typeChip').disabled = full && editingId === null;
     syncPublish();
     $('publishBtn').disabled = cards.length < MIN_CARDS;
     $('publishBtn').title = cards.length < MIN_CARDS ? 'Add at least ' + MIN_CARDS + ' card' + (MIN_CARDS > 1 ? 's' : '') + ' to publish' : 'Publish this deck';
@@ -621,6 +628,7 @@ function syncTf() {
 
 function saveTf() {
     if ($('saveTfBtn').disabled) return;
+    if (editingId === null && cards.length >= MAX_CARDS) return;
     const data = { type: 'true-false', question: $('tfText').value.trim(), answer: tfAnswer };
     if (editingId !== null) Object.assign(cards.find(c => c.id === editingId), data);
     else { newCardId = nextId; cards.push({ id: nextId++, ...data }); }
@@ -726,6 +734,7 @@ function setPairs(pairs) {
 
 function saveMt() {
     if ($('saveMtBtn').disabled) return;
+    if (editingId === null && cards.length >= MAX_CARDS) return;
     const data = { type: 'matching', question: $('mtText').value.trim(), pairs: pairValues().filter(p => p.item && p.answer) };
     if (editingId !== null) Object.assign(cards.find(c => c.id === editingId), data);
     else { newCardId = nextId; cards.push({ id: nextId++, ...data }); }
@@ -945,6 +954,7 @@ function setFb(c) {
 
 function saveFb() {
     if ($('saveFbBtn').disabled) return;
+    if (editingId === null && cards.length >= MAX_CARDS) return;
     const dd = current === 'drag-drop-code';
     const parts = [];
     const answers = [];

@@ -500,7 +500,9 @@ public class DecksController : ControllerBase
             var name = req.Name?.Trim() ?? "";
             if (name.Length == 0)
                 return new(null, "Enter a deck name.");
-            if (name.Length > GameRules.DeckNameMaxLength)
+            // Keep an older deck's existing (longer) name editable; only a new
+            // or changed name has to fit the current limit.
+            if (name.Length > GameRules.DeckNameMaxLength && (isCreate || name != deck.Name))
                 return new(null, $"Deck name can be at most {GameRules.DeckNameMaxLength} characters.");
             deck.Name = name;
         }

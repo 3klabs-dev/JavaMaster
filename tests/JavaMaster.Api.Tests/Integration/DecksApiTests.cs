@@ -114,6 +114,57 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateDeck_RejectsANameLongerThan30Characters()
+    {
+        var response = await _client.PostAsJsonAsync("/api/decks", new
+        {
+            name = new string('A', 31),
+            cover = 1,
+            share = "private",
+            cards = new[]
+            {
+                new
+                {
+                    id = 1,
+                    type = "multiple-choice",
+                    question = "Pick one",
+                    options = new[] { "A", "B", "C", "D" },
+                    correct = 1
+                }
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("30", body.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task CreateDeck_RejectsMoreThan35Cards()
+    {
+        var cards = Enumerable.Range(0, 36).Select(i => new
+        {
+            id = i + 1,
+            type = "multiple-choice",
+            question = "Question " + i,
+            options = new[] { "A", "B", "C", "D" },
+            correct = 1
+        }).ToArray();
+
+        var response = await _client.PostAsJsonAsync("/api/decks", new
+        {
+            name = "Too many cards",
+            cover = 1,
+            share = "private",
+            cards
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("35", body.GetProperty("error").GetString());
+    }
+
+    [Fact]
     public async Task PrivateDeck_IsHiddenFromAnotherPlayer()
     {
         var get = await _client.GetAsync($"/api/decks/{_factory.PrivateDeckId}");

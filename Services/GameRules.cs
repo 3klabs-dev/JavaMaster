@@ -17,7 +17,10 @@ public static class GameRules
     };
 
     // Decks
-    public const int DeckNameMaxLength = 40;
+    public const int DeckNameMaxLength = 30;
+    // The database column stays wider than the product limit so existing rows
+    // are not truncated; the API still rejects names longer than 30.
+    public const int DeckNameColumnMaxLength = 40;
     public const int DeckDescriptionMaxLength = 200;
     public const int DeckCoverCount = 6;
     public static readonly int[] DeckItemOptions = { 10, 15, 20 };
@@ -29,7 +32,7 @@ public static class GameRules
 
     // A deck built in the deck builder is stored as one JSON array of cards.
     public const int DeckMinCards = 1;
-    public const int DeckCardMaxCount = 50;
+    public const int DeckCardMaxCount = 35;
     public const int DeckCardsMaxJsonLength = 200_000;
 
     // Per-card limits. These are checked on the server, never trusted from

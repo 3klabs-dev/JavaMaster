@@ -112,7 +112,7 @@ public class AppDbContext : DbContext
 
         b.Entity<Deck>(e =>
         {
-            e.Property(d => d.Name).HasMaxLength(GameRules.DeckNameMaxLength);
+            e.Property(d => d.Name).HasMaxLength(GameRules.DeckNameColumnMaxLength);
             e.Property(d => d.Description).HasMaxLength(GameRules.DeckDescriptionMaxLength);
             e.Property(d => d.Share).HasMaxLength(10);
             e.Property(d => d.ShareCode).HasMaxLength(GameRules.DeckShareCodeLength);
