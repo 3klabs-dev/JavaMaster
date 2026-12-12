@@ -491,6 +491,52 @@ with no network) rather than directly on the host. Development mode is fine for
 a local demo, but it executes learner code with the server account's
 permissions.
 
+## Running on a teammate's laptop
+
+Each teammate can run the branch on their own laptop. Each laptop is its own
+server and its own database; nothing is shared unless everyone points at the
+same database.
+
+Each laptop needs:
+
+1. **.NET 10 SDK** — `dotnet --version` should say `10.0.100` or newer.
+2. **SQL Server or LocalDB** — the app creates and seeds its own database.
+3. **A JDK** — `javac -version` should work, or set `JAVA_HOME` (or
+   `Java:BinPath`) to the JDK folder.
+
+From the project folder:
+
+```powershell
+$env:ConnectionStrings__Default = "Server=localhost\SQLEXPRESS;Database=JavaMaster;Trusted_Connection=True;TrustServerCertificate=True;"
+dotnet run --project JavaMaster.Api.csproj --launch-profile http
+```
+
+`--launch-profile http` runs the app in **Development**, so the compiler is on
+automatically because `appsettings.Development.json` sets
+`Practice:EnableCompiler` to `true`. There is no button to press in the app.
+
+The console confirms it:
+
+```text
+Practice compiler: enabled (C:\Program Files\Microsoft\jdk-21...\bin\javac.exe).
+```
+
+If it says `Practice compiler: enabled, but javac was not found`, install a JDK
+or set `JAVA_HOME` before starting the app.
+
+Then open `http://localhost:5176` on that laptop.
+
+Notes:
+
+- Two teammates can run it at the same time; each uses their own
+  `localhost:5176` and database.
+- A **published/Production** build has the compiler off by default. To enable
+  it there, set `Practice__EnableCompiler=true` and restart.
+- To share one database, every laptop must use the same
+  `ConnectionStrings__Default` pointing at the same SQL Server.
+- Keep the demo on `localhost` unless you know the machine is safe: learner
+  code runs with the account that started the app.
+
 # The API at a glance
 
 `GET` reads something. `POST` does something. `PATCH` updates part of something.
