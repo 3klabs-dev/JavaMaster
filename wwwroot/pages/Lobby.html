@@ -263,8 +263,8 @@
         const cover = el('img', 'deck-cover');
         cover.src = '/cover/cover ' + deck.cover + '.jpg';
         cover.alt = '';
-
-        const menuBtn = el('button', 'deck-menu', '⋮');
+        const menuBtn = el('button', 'deck-menu');
+        menuBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
         menuBtn.type = 'button';
         menuBtn.setAttribute('aria-label', 'Options for ' + deck.name);
         menuBtn.setAttribute('aria-haspopup', 'menu');

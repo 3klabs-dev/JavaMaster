@@ -500,6 +500,12 @@ body {
     width: 172px;
 }
 
+.deck-menu svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+}
+
 .deck-menu[aria-expanded="true"] {
     background: rgba(0, 0, 0, .8);
 }
