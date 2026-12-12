@@ -165,6 +165,22 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task SharedDeckCode_FindsAPublicDeck()
+    {
+        var found = await _client.GetFromJsonAsync<JsonElement>("/api/decks/code/PUB001");
+
+        Assert.Equal(_factory.PublicDeckId, found.GetProperty("id").GetInt32());
+    }
+
+    [Fact]
+    public async Task SharedDeckCode_DoesNotFindAPrivateDeck()
+    {
+        var response = await _client.GetAsync("/api/decks/code/PRIV01");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task PrivateDeck_IsHiddenFromAnotherPlayer()
     {
         var get = await _client.GetAsync($"/api/decks/{_factory.PrivateDeckId}");

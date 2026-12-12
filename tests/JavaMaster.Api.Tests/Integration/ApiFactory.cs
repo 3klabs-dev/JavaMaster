@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -23,14 +24,37 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public const string TestPassword = "Test1234!";
 
     private readonly string _databaseName = "JavaMasterTests-" + Guid.NewGuid();
+    private readonly bool _compilerEnabled;
+    private readonly string? _javaBinPath;
     private bool _seeded;
 
     public int PrivateDeckId { get; private set; }
     public int PublicDeckId { get; private set; }
+    public int PracticeNodeId { get; private set; }
+    public int PracticeQuestionId { get; private set; }
+    public int ProjectNodeId { get; private set; }
+    public int ProjectQuestionId { get; private set; }
+
+    public ApiFactory() : this(false, null) { }
+
+    internal ApiFactory(bool compilerEnabled, string? javaBinPath)
+    {
+        _compilerEnabled = compilerEnabled;
+        _javaBinPath = javaBinPath;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.ConfigureAppConfiguration((_, config) =>
+        {
+            var settings = new Dictionary<string, string?>
+            {
+                ["Practice:EnableCompiler"] = _compilerEnabled ? "true" : "false"
+            };
+            if (_javaBinPath != null) settings["Java:BinPath"] = _javaBinPath;
+            config.AddInMemoryCollection(settings);
+        });
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
@@ -132,6 +156,55 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
         PrivateDeckId = privateDeck.Id;
         PublicDeckId = publicDeck.Id;
+
+        // A small Learn path for the compiler-behavior tests: one practice node
+        // and one Final Test node. The practice node is completed so the Final
+        // Test is unlocked.
+        var topic = new Topic { Title = "Test topic" };
+        var section = new LearnSection { Title = "Test section", SortOrder = 1, IsPublished = true };
+        var practiceNode = new LearnNode
+        {
+            Title = "Test Practice", NodeType = NodeType.Practice, SortOrder = 1, Topic = topic
+        };
+        var projectNode = new LearnNode
+        {
+            Title = "Test Final", NodeType = NodeType.Test, SortOrder = 2, Topic = topic
+        };
+        section.Nodes.AddRange(practiceNode, projectNode);
+
+        var practiceQuestion = new Question
+        {
+            Code = "test.practice", Topic = topic, Type = QuestionType.FillBlank,
+            Prompt = "Type the word right.", Payload = "{}",
+            AnswerKey = "{\"accepted\":[\"right\"]}",
+            Explanation = "The practice explanation.", IsActive = true
+        };
+        var projectQuestion = new Question
+        {
+            Code = "test.project", Topic = topic, Type = QuestionType.Project,
+            Prompt = "Build the project.", Payload = "{}",
+            AnswerKey = "{\"correctMessage\":\"Built it.\",\"output\":\"\"}",
+            Explanation = "The project explanation.", IsActive = true
+        };
+
+        db.LearnSections.Add(section);
+        db.Questions.AddRange(practiceQuestion, projectQuestion);
+        await db.SaveChangesAsync();
+
+        db.NodeQuestions.AddRange(
+            new NodeQuestion { LearnNodeId = practiceNode.Id, QuestionId = practiceQuestion.Id, SortOrder = 1 },
+            new NodeQuestion { LearnNodeId = projectNode.Id, QuestionId = projectQuestion.Id, SortOrder = 1 });
+        db.UserNodeProgress.Add(new UserNodeProgress
+        {
+            UserId = me.Id, LearnNodeId = practiceNode.Id,
+            Status = ProgressStatus.Completed, TimesCompleted = 1
+        });
+        await db.SaveChangesAsync();
+
+        PracticeNodeId = practiceNode.Id;
+        PracticeQuestionId = practiceQuestion.Id;
+        ProjectNodeId = projectNode.Id;
+        ProjectQuestionId = projectQuestion.Id;
         _seeded = true;
     }
 

@@ -338,7 +338,7 @@
     </header>
 
     <h1 class="title">Got a code?<br>Jump in.</h1>
-    <p class="sub">Type the 6-character code from your instructor to join a live quiz.</p>
+    <p class="sub">Type the 6-character code from your instructor to open a shared deck.</p>
 
     <div class="code" id="codeRow" role="group" aria-label="6-character quiz code">
       <input class="code-box" maxlength="1" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Character 1 of 6">
@@ -403,8 +403,9 @@
     });
 
     // ---------- Joining ----------
-    function join() {
+    async function join() {
       const code = getCode();
+      const btn = document.getElementById('joinBtn');
 
       if (code.length < 6) {
         // Restart the shake animation
@@ -417,13 +418,23 @@
         return;
       }
 
-      joinWithCode(code);
-    }
+      btn.disabled = true;
+      msg.textContent = 'Looking up the deck...';
 
-    // TODO: when multiplayer exists, call the backend here (for example JM.joinGame(code)),
-    // then open the waiting room. Until then the page only confirms the code.
-    function joinWithCode(code) {
-      msg.textContent = 'Code ' + code + ' entered. Joining will work once multiplayer is connected.';
+      try {
+        const deck = await JM.deckByCode(code);
+        msg.textContent = 'Opening deck...';
+        window.location.href = '/pages/Loading-screen.html?to=study&id=' + encodeURIComponent(deck.id);
+      } catch (e) {
+        msg.textContent = e.status === 404
+          ? 'No public deck matches that code.'
+          : (e.message || 'Could not open that deck. Try again.');
+        row.classList.remove('shake');
+        void row.offsetWidth;
+        row.classList.add('shake');
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     document.getElementById('joinBtn').addEventListener('click', join);
