@@ -708,8 +708,16 @@ running learner code on the host machine.
   running the project, so `Practice:EnableCompiler` must be `true` and a JDK
   must be installed. When the compiler is off, the page explains that instead
   of marking the answer wrong.
-- **Join Quiz / multiplayer is still a prototype.** It accepts a code but does
-  not connect to a live game yet.
-- **Some settings are still browser-only.** Sound preferences are saved in the
-  browser, although `PATCH /api/me/preferences` already stores them per account.
+- **Join Quiz opens shared decks, not live games.** A valid 6-character code
+  opens the public deck in Study Deck. Live multiplayer is still not built.
+- **Other pages still read the browser copy of sound settings.** The Settings
+  page saves them per account and mirrors them to `localStorage`, so a new
+  device applies the account values after Settings is opened.
+- **Deck-builder previews are placeholders.** The builder requests
+  `/preview/<type>.gif`; those assets are not in the repo yet, so it shows
+  “Preview coming soon.”
+- **Password reset is not implemented.** The login page says to ask the teacher
+  or the Java Master team.
+- **Notification sounds are not live push.** A chime plays when the unread count
+  grows during a badge refresh; there is no WebSocket/SSE connection.
 
