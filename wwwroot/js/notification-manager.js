@@ -31,6 +31,24 @@
             if (!response.ok) throw new Error('Could not mark notifications as read.');
         },
 
+        async markRead(id) {
+            const response = await fetch('/api/notifications/' + encodeURIComponent(id) + '/read', { method: 'POST' });
+            if (!response.ok) throw new Error('Could not update that notification.');
+            return response.json();
+        },
+
+        async markUnread(id) {
+            const response = await fetch('/api/notifications/' + encodeURIComponent(id) + '/unread', { method: 'POST' });
+            if (!response.ok) throw new Error('Could not update that notification.');
+            return response.json();
+        },
+
+        async deleteOne(id) {
+            const response = await fetch('/api/notifications/' + encodeURIComponent(id), { method: 'DELETE' });
+            if (!response.ok) throw new Error('Could not delete that notification.');
+            return response.json();
+        },
+
         async clearAll() {
             const response = await fetch('/api/notifications', { method: 'DELETE' });
             if (!response.ok) throw new Error('Could not clear notifications.');

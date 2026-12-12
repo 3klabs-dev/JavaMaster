@@ -144,10 +144,21 @@
             padding: 8px 0;
         }
 
+        .option-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
         .option-label {
             font-size: 22px;
             color: #76726c;
             font-weight: 500;
+        }
+
+        .option-help {
+            font-size: 15px;
+            color: #98918a;
         }
 
         .toggle-switch {
@@ -519,7 +530,10 @@
             <h2 class="section-title">More settings</h2>
             
             <div class="settings-option">
-                <span class="option-label">Background Music</span>
+                <span class="option-copy">
+                    <span class="option-label">Background Music</span>
+                    <span class="option-help">Plays during lessons and deck study.</span>
+                </span>
                 <label class="toggle-switch">
                     <input type="checkbox" id="bgMusicToggle" onchange="toggleBackgroundMusic(this)" checked>
                     <span class="toggle-slider"></span>
@@ -527,9 +541,23 @@
             </div>
             
             <div class="settings-option">
-                <span class="option-label">Sound effects</span>
+                <span class="option-copy">
+                    <span class="option-label">Sound effects</span>
+                    <span class="option-help">Correct, wrong, and reward sounds.</span>
+                </span>
                 <label class="toggle-switch">
                     <input type="checkbox" id="soundEffectsToggle" onchange="toggleSoundEffects(this)" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="settings-option">
+                <span class="option-copy">
+                    <span class="option-label">Notification sounds</span>
+                    <span class="option-help">A soft sound when a new notification arrives.</span>
+                </span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="notifSoundToggle" onchange="toggleNotificationSounds(this)" checked>
                     <span class="toggle-slider"></span>
                 </label>
             </div>
@@ -771,30 +799,70 @@
 
         // ============================================
         // AUDIO SETTINGS MANAGEMENT
+        // The account stores the choices; localStorage keeps the sounds working
+        // on lesson and deck pages that read the browser value.
         // ============================================
-        function initializeAudioSettings() {
-            const bgMusicEnabled = localStorage.getItem('backgroundMusicEnabled') !== 'false';
-            const soundEffectsEnabled = localStorage.getItem('soundEffectsEnabled') !== 'false';
-            
-            document.getElementById('bgMusicToggle').checked = bgMusicEnabled;
-            document.getElementById('soundEffectsToggle').checked = soundEffectsEnabled;
+        function applyPreferences(prefs) {
+            const musicOn = prefs.musicOn !== false;
+            const sfxOn = prefs.sfxOn !== false;
+            const notifOn = prefs.notifSoundOn !== false;
+
+            document.getElementById('bgMusicToggle').checked = musicOn;
+            document.getElementById('soundEffectsToggle').checked = sfxOn;
+            document.getElementById('notifSoundToggle').checked = notifOn;
+
+            localStorage.setItem('backgroundMusicEnabled', musicOn);
+            localStorage.setItem('soundEffectsEnabled', sfxOn);
+            localStorage.setItem('notificationSoundsEnabled', notifOn);
+        }
+
+        async function loadPreferences() {
+            try {
+                const me = await JM.me();
+                applyPreferences(me.preferences || {});
+            } catch (e) {
+                console.error('Could not load sound preferences', e);
+                applyPreferences({
+                    musicOn: localStorage.getItem('backgroundMusicEnabled') !== 'false',
+                    sfxOn: localStorage.getItem('soundEffectsEnabled') !== 'false',
+                    notifSoundOn: localStorage.getItem('notificationSoundsEnabled') !== 'false'
+                });
+            }
+        }
+
+        async function savePreference(patch, message) {
+            try {
+                await JM.savePreferences(patch);
+                showNotification(message);
+            } catch (e) {
+                showNotification(e.message || 'Could not save that setting', 'error');
+            }
         }
 
         function toggleBackgroundMusic(checkbox) {
             const isEnabled = checkbox.checked;
             localStorage.setItem('backgroundMusicEnabled', isEnabled);
-            showNotification('Background music ' + (isEnabled ? 'enabled' : 'disabled'));
+            savePreference({ musicOn: isEnabled },
+                'Background music ' + (isEnabled ? 'enabled' : 'disabled'));
         }
 
         function toggleSoundEffects(checkbox) {
             const isEnabled = checkbox.checked;
             localStorage.setItem('soundEffectsEnabled', isEnabled);
-            
+
             if (isEnabled) {
                 playTestSound();
             }
-            
-            showNotification('Sound effects ' + (isEnabled ? 'enabled' : 'disabled'));
+
+            savePreference({ sfxOn: isEnabled },
+                'Sound effects ' + (isEnabled ? 'enabled' : 'disabled'));
+        }
+
+        function toggleNotificationSounds(checkbox) {
+            const isEnabled = checkbox.checked;
+            localStorage.setItem('notificationSoundsEnabled', isEnabled);
+            savePreference({ notifSoundOn: isEnabled },
+                'Notification sounds ' + (isEnabled ? 'enabled' : 'disabled'));
         }
 
         function playTestSound() {
@@ -810,7 +878,7 @@
         // ============================================
         window.addEventListener('DOMContentLoaded', function() {
             loadUsername();
-            initializeAudioSettings();
+            loadPreferences();
             NotificationManager.updateBadge();
         });
 

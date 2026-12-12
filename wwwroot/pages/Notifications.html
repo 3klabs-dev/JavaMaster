@@ -65,6 +65,13 @@
             display: none;
         }
 
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
         .clear-all-btn {
             flex: none;
             background: #2b2320;
@@ -175,6 +182,34 @@
             text-transform: uppercase;
         }
         
+        .notification-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+
+        .notif-action {
+            border: 1px solid #d6b28c;
+            border-radius: 999px;
+            background: #fff7ed;
+            color: #6b4a32;
+            padding: 5px 12px;
+            font: 600 12px 'Bricolage Grotesque', sans-serif;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .notif-action:hover:not(:disabled) {
+            background: #f1dfca;
+            border-color: #b88a5e;
+        }
+
+        .notif-action:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
         .notification-card:active {
             transform: translateY(0);
         }
@@ -453,7 +488,10 @@
                 </div>
                 <p>Updates about your lessons, rewards, and streaks.</p>
             </div>
-            <button class="clear-all-btn" id="clearAllBtn">Clear All</button>
+            <div class="header-actions">
+                <button class="clear-all-btn" id="markAllReadBtn">Mark all read</button>
+                <button class="clear-all-btn" id="clearAllBtn">Clear All</button>
+            </div>
         </div>
 
         <div class="notifications-container" id="notificationsContainer">
@@ -493,6 +531,7 @@
         async function loadNotifications() {
             const container = document.getElementById('notificationsContainer');
             const clearBtn = document.getElementById('clearAllBtn');
+            const markAllBtn = document.getElementById('markAllReadBtn');
             const unreadPill = document.getElementById('unreadPill');
             try {
                 const notifications = await NotificationManager.getAll();
@@ -501,6 +540,7 @@
                 unreadPill.hidden = unread === 0;
                 unreadPill.textContent = unread + ' new';
                 clearBtn.disabled = notifications.length === 0;
+                markAllBtn.disabled = unread === 0;
 
                 if (notifications.length === 0) {
                     container.innerHTML = `
@@ -521,6 +561,12 @@
                             <p>${esc(notif.message)}</p>
                             <div class="notification-time">${NotificationManager.formatTime(notif.timestamp)}</div>
                             <span class="notification-type">${esc(TYPE_NAMES[notif.type] || 'Update')}</span>
+                            <div class="notification-actions">
+                                <button type="button" class="notif-action" data-action="${notif.read ? 'unread' : 'read'}">
+                                    ${notif.read ? 'Mark unread' : 'Mark read'}
+                                </button>
+                                <button type="button" class="notif-action" data-action="delete">Delete</button>
+                            </div>
                         </div>
                     </div>
                 `).join('');
@@ -528,6 +574,7 @@
                 console.error('Could not load notifications', e);
                 unreadPill.hidden = true;
                 clearBtn.disabled = true;
+                markAllBtn.disabled = true;
                 container.innerHTML = '<div class="empty-state"><h2>Could not load notifications</h2><p>Try again in a moment.</p></div>';
             }
         }
@@ -558,18 +605,42 @@
             if (e.target === this) cancelClearAll();
         });
 
-        loadNotifications();
-        NotificationManager.updateBadge();
-
-        setTimeout(async () => {
+        document.getElementById('markAllReadBtn').addEventListener('click', async function () {
+            this.disabled = true;
             try {
                 await NotificationManager.markAllRead();
                 await loadNotifications();
                 await NotificationManager.updateBadge();
             } catch (e) {
                 console.error('Could not mark notifications as read', e);
+                this.disabled = false;
             }
-        }, 1000);
+        });
+
+        document.getElementById('notificationsContainer').addEventListener('click', async function (e) {
+            const button = e.target.closest('[data-action]');
+            if (!button) return;
+
+            const card = button.closest('.notification-card');
+            if (!card) return;
+            const id = Number(card.dataset.id);
+            const action = button.dataset.action;
+            card.querySelectorAll('[data-action]').forEach(b => b.disabled = true);
+
+            try {
+                if (action === 'read') await NotificationManager.markRead(id);
+                else if (action === 'unread') await NotificationManager.markUnread(id);
+                else if (action === 'delete') await NotificationManager.deleteOne(id);
+                await loadNotifications();
+                await NotificationManager.updateBadge();
+            } catch (err) {
+                console.error('Could not update the notification', err);
+                card.querySelectorAll('[data-action]').forEach(b => b.disabled = false);
+            }
+        });
+
+        loadNotifications();
+        NotificationManager.updateBadge();
 
         
         // Listen for changes from other tabs/windows
