@@ -8,6 +8,15 @@
         return response.json();
     }
 
+    let lastUnread = null;
+
+    function playNotificationSound() {
+        if (localStorage.getItem('notificationSoundsEnabled') === 'false') return;
+        const sound = new Audio('/sounds/hint_sound-efx.wav');
+        sound.volume = 0.35;
+        sound.play().catch(() => { /* autoplay may be blocked */ });
+    }
+
     window.NotificationManager = {
         async getAll() {
             const data = await getData();
@@ -54,9 +63,16 @@
             if (!response.ok) throw new Error('Could not clear notifications.');
         },
 
-        async updateBadge() {
+        async updateBadge(options = {}) {
             try {
                 const unread = await this.getUnreadCount();
+
+                // A new notification appeared since the last check. Do not play
+                // the sound when the user themselves marks something unread.
+                if (!options.silent && lastUnread !== null && unread > lastUnread && unread > 0)
+                    playNotificationSound();
+                lastUnread = unread;
+
                 const badge = document.getElementById('notificationBadge');
                 if (badge) badge.classList.toggle('hidden', unread === 0);
             } catch (e) {

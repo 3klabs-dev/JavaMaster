@@ -1,4 +1,4 @@
-﻿# Java Master
+# Java Master
 
 Java Master is a gamified website for learning Java. Learners follow a path of
 lessons, answer multiple-choice, fill-in-the-blank, arrange-the-code,
@@ -6,13 +6,13 @@ fill-the-slots, and find-the-bug questions, earn XP and coins, keep a daily
 streak, and climb through eight ranks from **Starter** to **Legend**.
 
 Every answer is checked on the server. The browser is only ever given the
-question â€” never the answer key.
+question — never the answer key.
 
 This README explains what the app is, how to run it, and how the main pieces fit
 together. For the branch and pull-request workflow, see
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-> If you only want to run the app, follow **Steps 1â€“4** and stop there. The rest
+> If you only want to run the app, follow **Steps 1–4** and stop there. The rest
 > explains how it works.
 
 ---
@@ -30,8 +30,8 @@ together. For the branch and pull-request workflow, see
 
 The project has two halves:
 
-- **Backend** â€” `Controllers/`, `Services/`, `Data/`, `Entities/`, `Migrations/`
-- **Frontend** â€” `wwwroot/` (the pages, styles, scripts, images, and sounds)
+- **Backend** — `Controllers/`, `Services/`, `Data/`, `Entities/`, `Migrations/`
+- **Frontend** — `wwwroot/` (the pages, styles, scripts, images, and sounds)
 
 They talk to each other through the API.
 
@@ -41,15 +41,15 @@ They talk to each other through the API.
 
 You need two things:
 
-1. **.NET 10 SDK** â€” check with `dotnet --version`. It should say `10.0.100` or newer.
-2. **SQL Server** â€” Express is fine, and so is another edition or LocalDB.
+1. **.NET 10 SDK** — check with `dotnet --version`. It should say `10.0.100` or newer.
+2. **SQL Server** — Express is fine, and so is another edition or LocalDB.
 
 There is no `npm install` and no frontend build. The pages in `wwwroot` are plain
 files.
 
 ---
 
-## Step 1 â€” Install SQL Server
+## Step 1 — Install SQL Server
 
 Skip this if you already have SQL Server.
 
@@ -68,16 +68,18 @@ website instead.
 
 ---
 
-## Step 2 â€” Get the code
+## Step 2 — Get the code
+
+The active demo work is on `integration/tri`, not the default branch:
 
 ```bash
-git clone https://github.com/annptrcsxia/JavaMaster.git
+git clone --branch integration/tri https://github.com/annptrcsxia/JavaMaster.git
 cd JavaMaster
 ```
 
 ---
 
-## Step 3 â€” Tell the app where your database is
+## Step 3 — Tell the app where your database is
 
 A **connection string** is just the address of your database.
 
@@ -120,14 +122,14 @@ If you want it to last, set it once for your Windows user:
 ```
 
 That writes the value to your user settings. It does **not** change terminals
-that are already open â€” open a new window before running the app.
+that are already open — open a new window before running the app.
 
 > Do not put a real password in a file that gets committed to git. For this
 > project, Windows authentication is enough.
 
 ---
 
-## Step 4 â€” Start the app
+## Step 4 — Start the app
 
 From the `JavaMaster` folder:
 
@@ -222,8 +224,8 @@ The app uses real username/password accounts. Sign up once, then log in with the
 same username and password. The server stores a PBKDF2 hash, sets an HTTP-only
 cookie (`jm.auth`), and every API call is scoped to that account.
 
-- Usernames: 3â€“30 letters, numbers, periods or underscores.
-- Passwords: 8â€“128 characters with a letter, a number and a symbol.
+- Usernames: 3–30 letters, numbers, periods or underscores.
+- Passwords: 8–128 characters with a letter, a number and a symbol.
 - Five failed logins lock that username for 15 minutes.
 - Changing the password signs out every other browser; deleting the account
   clears the username and personal fields but keeps anonymized game history.
@@ -301,16 +303,16 @@ in the database the first time it runs.
 Each seeded question has a stable `Code` such as `hello-world.q1` or
 `variables.q3`. That code lets the app tell two situations apart:
 
-- **The question is not in the database yet** â†’ insert it, using the wording and
+- **The question is not in the database yet** → insert it, using the wording and
   answer key from the code.
-- **The question is already in the database** â†’ leave it alone. The text, answer
+- **The question is already in the database** → leave it alone. The text, answer
   key, hint, and explanation all stay exactly as they are.
 
 So the app writes the content in once. After that, the **database is the source
 of truth**, and the code never overwrites it again.
 
-That means a professor can rewrite a question â€” the wording, the options, the
-answer key, the praise message â€” and it stays that way across restarts. There is
+That means a professor can rewrite a question — the wording, the options, the
+answer key, the praise message — and it stays that way across restarts. There is
 no need to keep editing `LessonContent.cs` just to change what learners see.
 
 ---
@@ -359,7 +361,7 @@ The daily challenge pool works the same way too. Its five questions have the cod
 # How a lesson works
 
 1. The lesson page asks the server for its node and questions
-   (`GET /api/learn/nodes/{id}`). The response has the prompts and the options â€”
+   (`GET /api/learn/nodes/{id}`). The response has the prompts and the options —
    never the answers.
 2. Each answer is posted to `POST /api/learn/questions/{id}/check`. The server
    grades it and replies with the praise or the correction.
@@ -386,7 +388,7 @@ lesson for unlimited money.
 
 ## A lesson with no questions is locked
 
-A node that has no questions yet â€” a placeholder â€” cannot be played.
+A node that has no questions yet — a placeholder — cannot be played.
 
 - `GET /api/learn/path` reports it as **Locked**, the same as a node the learner
   has not reached yet. The Learn page draws the padlock and refuses to open it.
@@ -414,14 +416,14 @@ Example:
 ## A typed answer cannot be pasted in
 
 A question that asks the learner to type something usually has the answer sitting
-in the question itself â€” for example, *"Code `Hello World!` between the quotation
+in the question itself — for example, *"Code `Hello World!` between the quotation
 marks."*
 
 So the typed field closes the clipboard off. Paste, cut, drop, and the context
 menu are blocked on it, and the question text cannot be selected.
 
 This lives in the shared lesson engine (`wwwroot/js/lesson.js`), so every lesson
-gets it â€” including lessons added later. Any new question that renders a text
+gets it — including lessons added later. Any new question that renders a text
 field must go through the same engine, or it will not be protected.
 
 ---
@@ -499,10 +501,10 @@ same database.
 
 Each laptop needs:
 
-1. **.NET 10 SDK** â€” `dotnet --version` should say `10.0.100` or newer.
-2. **SQL Server or LocalDB** â€” the app creates and seeds its own database.
-3. **A JDK** â€” `javac -version` should work, or set `JAVA_HOME` (or
-   `Java:BinPath`) to the JDK folder.
+1. **.NET 10 SDK** — `dotnet --version` should say `10.0.100` or newer.
+2. **SQL Server or LocalDB** — the app creates and seeds its own database.
+3. **A JDK** — `javac -version` should work, or set `JAVA_HOME` (or
+   `Java:BinPath`) to the JDK's `bin` folder, the one containing `javac`.
 
 From the project folder:
 
@@ -655,7 +657,7 @@ tells you why instead of crashing:
 |---|---|
 | *Error Locating Server/Instance* | Wrong instance name. Express is `SQLEXPRESS`, not `localhost` on its own. |
 | *Login failed for user* | Your Windows account has no permission on that instance. |
-| *The instance has been stopped* | The SQL service is not running â€” check `services.msc`. |
+| *The instance has been stopped* | The SQL service is not running — check `services.msc`. |
 | *The file is locked by JavaMaster.Api* | The app is already running. Stop it first, then run it again. |
 
 **"The file is locked by JavaMaster.Api"** means a copy of the app is already

@@ -632,7 +632,7 @@
                 else if (action === 'unread') await NotificationManager.markUnread(id);
                 else if (action === 'delete') await NotificationManager.deleteOne(id);
                 await loadNotifications();
-                await NotificationManager.updateBadge();
+                await NotificationManager.updateBadge({ silent: true });
             } catch (err) {
                 console.error('Could not update the notification', err);
                 card.querySelectorAll('[data-action]').forEach(b => b.disabled = false);
