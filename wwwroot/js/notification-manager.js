@@ -3,12 +3,13 @@
     'use strict';
 
     async function getData() {
-        const response = await fetch('/api/notifications');
-        if (!response.ok) throw new Error('Could not load notifications.');
-        return response.json();
+        // Use the shared API helper so an expired cookie follows the same
+        // login redirect and error shape as the rest of the app.
+        return api('/notifications');
     }
 
     let lastUnread = null;
+    let pollTimer = null;
 
     function playNotificationSound() {
         if (localStorage.getItem('notificationSoundsEnabled') === 'false') return;
@@ -36,31 +37,23 @@
         },
 
         async markAllRead() {
-            const response = await fetch('/api/notifications/read', { method: 'POST' });
-            if (!response.ok) throw new Error('Could not mark notifications as read.');
+            await api('/notifications/read', { method: 'POST' });
         },
 
         async markRead(id) {
-            const response = await fetch('/api/notifications/' + encodeURIComponent(id) + '/read', { method: 'POST' });
-            if (!response.ok) throw new Error('Could not update that notification.');
-            return response.json();
+            return api('/notifications/' + encodeURIComponent(id) + '/read', { method: 'POST' });
         },
 
         async markUnread(id) {
-            const response = await fetch('/api/notifications/' + encodeURIComponent(id) + '/unread', { method: 'POST' });
-            if (!response.ok) throw new Error('Could not update that notification.');
-            return response.json();
+            return api('/notifications/' + encodeURIComponent(id) + '/unread', { method: 'POST' });
         },
 
         async deleteOne(id) {
-            const response = await fetch('/api/notifications/' + encodeURIComponent(id), { method: 'DELETE' });
-            if (!response.ok) throw new Error('Could not delete that notification.');
-            return response.json();
+            return api('/notifications/' + encodeURIComponent(id), { method: 'DELETE' });
         },
 
         async clearAll() {
-            const response = await fetch('/api/notifications', { method: 'DELETE' });
-            if (!response.ok) throw new Error('Could not clear notifications.');
+            await api('/notifications', { method: 'DELETE' });
         },
 
         async updateBadge(options = {}) {
@@ -95,4 +88,18 @@
             return notifTime.toLocaleDateString();
         }
     };
+
+    // Near-live updates without a WebSocket: check while the tab is visible.
+    function startPolling() {
+        if (pollTimer) return;
+        pollTimer = setInterval(function () {
+            if (document.visibilityState === 'visible') NotificationManager.updateBadge();
+        }, 20000);
+
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') NotificationManager.updateBadge();
+        });
+    }
+
+    window.addEventListener('DOMContentLoaded', startPolling);
 })();
