@@ -129,7 +129,110 @@
         }
 
         .ov-actions [hidden],
+        .ov-tabs[hidden],
+        .ov-board[hidden],
+        .ov-board-empty[hidden],
         .ov-cards[hidden] { display: none; }
+
+        /* tabs: cards / leaderboard */
+        .ov-tabs {
+            display: flex;
+            gap: 8px;
+            margin: 26px 0 0 34px;
+        }
+
+        .ov-tab {
+            height: 36px;
+            padding: 0 18px;
+            border: 1px solid #4a3c34;
+            border-radius: 18px;
+            background: #2a2420;
+            color: #d9cdc2;
+            font: 500 15px 'Bricolage Grotesque', sans-serif;
+            cursor: pointer;
+        }
+
+        .ov-tab.active {
+            border-color: #6b3414;
+            background: #6b3414;
+            color: #f3e6d8;
+        }
+
+        /* leaderboard */
+        .ov-board {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 20px 0 0 34px;
+        }
+
+        .ov-row {
+            display: grid;
+            grid-template-columns: 34px 40px minmax(0, 1fr) auto auto;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            border: 1px solid #3a302a;
+            border-radius: 12px;
+            background: #2a2420;
+        }
+
+        .ov-row.you {
+            border-color: #7a5530;
+            background: #332822;
+        }
+
+        .ov-pos {
+            color: #f0a05a;
+            font-weight: 700;
+            text-align: right;
+        }
+
+        .ov-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #3a322c;
+        }
+
+        .ov-player {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .ov-you-tag {
+            margin-left: 6px;
+            color: #f0a05a;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .ov-ranktag {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #cbb9a8;
+            font-size: 13px;
+        }
+
+        .ov-ranktag img {
+            width: 22px;
+            height: 22px;
+            object-fit: contain;
+        }
+
+        .ov-acc {
+            min-width: 48px;
+            color: #f3e6d8;
+            font-weight: 700;
+            text-align: right;
+        }
+
+        .ov-board-empty {
+            margin: 18px 0 0 34px;
+            color: #b9aea5;
+        }
 
         .q-card {
             overflow: hidden;
@@ -254,8 +357,19 @@
                 padding-left: 0;
             }
 
-            .ov-cards {
+            .ov-cards,
+            .ov-tabs,
+            .ov-board,
+            .ov-board-empty {
                 margin-left: 0;
+            }
+
+            .ov-row {
+                grid-template-columns: 30px 36px minmax(0, 1fr) auto;
+            }
+
+            .ov-ranktag {
+                display: none;
             }
 
             .q-pairs {
@@ -340,11 +454,19 @@
                     </div>
                 </div>
 
+                <div class="ov-tabs" id="ovTabs" hidden>
+                    <button type="button" class="ov-tab active" id="ovTabCards">Cards</button>
+                    <button type="button" class="ov-tab" id="ovTabBoard">Leaderboard</button>
+                </div>
+
                 <div class="ov-cards" id="ovCards"></div>
                 <p class="ov-note" id="ovNote" hidden>
                     This is a shared deck. Choose <b>Study deck</b> to play it.
                     The answers stay on the server until you answer each card.
                 </p>
+
+                <div class="ov-board" id="ovBoard" hidden></div>
+                <p class="ov-board-empty" id="ovNoRuns" hidden>No runs yet. Be the first to pass this deck.</p>
             </section>
 
             <section class="ov-empty" id="ovEmpty" hidden>
@@ -434,15 +556,85 @@
             return card;
         }
 
+        // ---------- leaderboard ----------
+        // The leaderboard is fetched once, the first time its tab is opened.
+        let deckState = null;
+        let showBoard = false;
+        let boardLoaded = false;
+
+        function applyTab() {
+            if (!deckState) return;
+
+            $('ovTabCards').classList.toggle('active', !showBoard);
+            $('ovTabBoard').classList.toggle('active', showBoard);
+            $('ovCards').hidden = showBoard || !deckState.isOwner;
+            $('ovNote').hidden = showBoard || !!deckState.isOwner;
+            $('ovBoard').hidden = !showBoard;
+            if (!showBoard) $('ovNoRuns').hidden = true;
+
+            if (showBoard && !boardLoaded) loadLeaderboard(deckState.id);
+        }
+
+        async function loadLeaderboard(deckId) {
+            boardLoaded = true;
+            try {
+                const data = await api('/decks/' + encodeURIComponent(deckId) + '/leaderboard');
+                const board = $('ovBoard');
+                board.replaceChildren();
+
+                const rows = data.entries || [];
+                rows.forEach(r => board.appendChild(boardRow(r)));
+
+                // Pin your own row below the top ten when it is outside it.
+                if (data.you && !rows.some(r => r.isYou))
+                    board.appendChild(boardRow(data.you));
+
+                $('ovNoRuns').hidden = !showBoard || rows.length > 0;
+            } catch (err) {
+                boardLoaded = false;
+                $('ovBoard').replaceChildren(el('p', 'ov-board-empty', err.message));
+                $('ovNoRuns').hidden = true;
+            }
+        }
+
+        function boardRow(r) {
+            const row = el('div', 'ov-row' + (r.isYou ? ' you' : ''));
+
+            const avatar = document.createElement('img');
+            avatar.className = 'ov-avatar';
+            avatar.src = r.avatar || '/avatars/Avatar 1.png';
+            avatar.alt = '';
+
+            const name = el('div', 'ov-player', r.name);
+            if (r.isYou) name.appendChild(el('span', 'ov-you-tag', 'You'));
+
+            const tag = el('div', 'ov-ranktag');
+            const icon = document.createElement('img');
+            icon.src = r.rankIcon;
+            icon.alt = '';
+            tag.append(icon, el('span', '', r.rankName));
+
+            row.append(
+                el('span', 'ov-pos', '#' + r.rank),
+                avatar,
+                name,
+                tag,
+                el('span', 'ov-acc', r.accuracy + '%'));
+
+            return row;
+        }
+
         async function render() {
             const deck = await loadDeck();
+            deckState = deck;
             $('ovDeck').hidden = !deck;
             $('ovEmpty').hidden = !!deck;
-            if (!deck) return;     
+            if (!deck) return;
+            $('ovTabs').hidden = false;
             $('ovShare').hidden = !deck.isOwner;
             $('ovEdit').hidden = !deck.isOwner;
-            $('ovCards').hidden = !deck.isOwner;
-            $('ovNote').hidden = !!deck.isOwner;
+            $('ovTabCards').addEventListener('click', () => { showBoard = false; applyTab(); });
+            $('ovTabBoard').addEventListener('click', () => { showBoard = true; applyTab(); });
             $('ovShare').addEventListener('click', () => JMShare.open(deck.id, $('ovShare')));
             $('ovEdit').addEventListener('click', () => {
                 location.href = '/pages/Building-deck.html?id=' + encodeURIComponent(deck.id);
@@ -450,6 +642,8 @@
             $('ovStudy').addEventListener('click', () => {
                 location.href = '/pages/Study-deck.html?id=' + encodeURIComponent(deck.id);
             });
+
+            applyTab();
 
             document.title = 'Java Master - ' + deck.name;
             $('ovName').textContent = deck.name;

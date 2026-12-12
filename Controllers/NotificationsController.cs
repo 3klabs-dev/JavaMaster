@@ -60,6 +60,55 @@ public class NotificationsController : ControllerBase
         return Ok(new { unread = 0 });
     }
 
+    // One notification at a time, for the per-item controls in the list.
+    [HttpPost("{id:int}/read")]
+    public Task<IActionResult> MarkRead(int id) => SetReadAsync(id, true);
+
+    [HttpPost("{id:int}/unread")]
+    public Task<IActionResult> MarkUnread(int id) => SetReadAsync(id, false);
+
+    private async Task<IActionResult> SetReadAsync(int id, bool read)
+    {
+        var user = await _me.GetAsync();
+        var notification = await _db.Notifications
+            .FirstOrDefaultAsync(n => n.Id == id && n.UserId == user.Id);
+
+        if (notification == null)
+            return NotFound(new { error = "Notification not found." });
+
+        if (notification.IsRead != read)
+        {
+            notification.IsRead = read;
+            await _db.SaveChangesAsync();
+        }
+
+        return Ok(new
+        {
+            id = notification.Id,
+            isRead = notification.IsRead,
+            unread = await UnreadCountAsync(user.Id)
+        });
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> DeleteOne(int id)
+    {
+        var user = await _me.GetAsync();
+        var notification = await _db.Notifications
+            .FirstOrDefaultAsync(n => n.Id == id && n.UserId == user.Id);
+
+        if (notification == null)
+            return NotFound(new { error = "Notification not found." });
+
+        _db.Notifications.Remove(notification);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { deleted = id, unread = await UnreadCountAsync(user.Id) });
+    }
+
+    private Task<int> UnreadCountAsync(int userId) =>
+        _db.Notifications.CountAsync(n => n.UserId == userId && !n.IsRead);
+
     [HttpDelete]
     public async Task<IActionResult> ClearAll()
     {

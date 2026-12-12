@@ -23,6 +23,10 @@ public class Deck
     // Only public decks can be found with it.
     public string ShareCode { get; set; } = "";
 
+    // Archived decks are hidden from the Lobby and from other players, but the
+    // owner can restore them or delete them permanently.
+    public bool IsArchived { get; set; }
+
     // JSON array of the cards the builder saved, for example
     // [{"id":1,"type":"multiple-choice","question":"...","options":[...],"correct":0}]
     public string Cards { get; set; } = "[]";

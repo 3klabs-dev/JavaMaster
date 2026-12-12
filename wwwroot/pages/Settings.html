@@ -510,7 +510,7 @@
             <div class="login-field">
                 <img src="/icons/password_icon.png" alt="password icon">
                 <input type="password" placeholder="••••••••" disabled>
-                <button class="change-btn" onclick="showPasswordUnavailable()">Change</button>
+                <button class="change-btn" onclick="openPasswordModal()">Change</button>
             </div>
         </div>
 
@@ -546,7 +546,7 @@
         </div>
 
         <div class="delete-account-container">
-            <button class="delete-account-btn" onclick="showDeleteUnavailable()">Delete account</button>
+            <button class="delete-account-btn" onclick="openDeleteModal()">Delete account</button>
         </div>
 
     </div>
@@ -566,6 +566,42 @@
             <div class="modal-buttons">
                 <button class="modal-btn cancel" onclick="closeChangeUsernameModal()">Cancel</button>
                 <button class="modal-btn save" onclick="saveUsername()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div class="modal" id="changePasswordModal">
+        <div class="modal-content change-modal">
+            <h2 class="modal-title">Change Password</h2>
+            <div class="modal-input-group">
+                <label class="modal-input-label">Current Password</label>
+                <input type="password" class="modal-input" id="currentPassword" autocomplete="current-password">
+            </div>
+            <div class="modal-input-group">
+                <label class="modal-input-label">New Password</label>
+                <input type="password" class="modal-input" id="newPassword" autocomplete="new-password">
+            </div>
+            <p class="section-subtitle">Use 8–128 characters with a letter, a number and a symbol.</p>
+            <div class="modal-buttons">
+                <button class="modal-btn cancel" onclick="closePasswordModal()">Cancel</button>
+                <button class="modal-btn save" onclick="savePassword()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Account Modal -->
+    <div class="modal" id="deleteAccountModal">
+        <div class="modal-content change-modal">
+            <h2 class="modal-title">Delete Account</h2>
+            <p class="section-subtitle">This cannot be undone. Your decks and history stay, but your name and personal details are removed.</p>
+            <div class="modal-input-group">
+                <label class="modal-input-label">Confirm your password</label>
+                <input type="password" class="modal-input" id="deletePassword" autocomplete="current-password">
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn cancel" onclick="closeDeleteModal()">Cancel</button>
+                <button class="modal-btn save" onclick="deleteAccount()">Delete</button>
             </div>
         </div>
     </div>
@@ -641,13 +677,76 @@
             }
         });
 
-        function showPasswordUnavailable() {
-            showNotification('Password changes need real login. This is not available yet.', 'error');
+        // ============================================
+        // PASSWORD + ACCOUNT
+        // ============================================
+        function openPasswordModal() {
+            document.getElementById('currentPassword').value = '';
+            document.getElementById('newPassword').value = '';
+            document.getElementById('changePasswordModal').classList.add('active');
         }
 
-        function showDeleteUnavailable() {
-            showNotification('Deleting an account needs real login. This is not available yet.', 'error');
+        function closePasswordModal() {
+            document.getElementById('changePasswordModal').classList.remove('active');
         }
+
+        async function savePassword() {
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+
+            if (!currentPassword || !newPassword) {
+                showNotification('Enter your current and new password', 'error');
+                return;
+            }
+
+            try {
+                await JM.changePassword(currentPassword, newPassword);
+            } catch (e) {
+                showNotification(e.message || 'Could not change your password', 'error');
+                return;
+            }
+
+            closePasswordModal();
+            showNotification('Password changed. Other devices were signed out.');
+        }
+
+        function openDeleteModal() {
+            document.getElementById('deletePassword').value = '';
+            document.getElementById('deleteAccountModal').classList.add('active');
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteAccountModal').classList.remove('active');
+        }
+
+        async function deleteAccount() {
+            const password = document.getElementById('deletePassword').value;
+
+            if (!password) {
+                showNotification('Enter your password to confirm', 'error');
+                return;
+            }
+
+            if (!confirm('Delete your account permanently? This cannot be undone.')) return;
+
+            try {
+                await JM.deleteAccount(password);
+            } catch (e) {
+                showNotification(e.message || 'Could not delete your account', 'error');
+                return;
+            }
+
+            localStorage.removeItem('loggedInUsername');
+            localStorage.removeItem('loggedInPassword');
+            window.location.replace('Log in page.html');
+        }
+
+        // Close modals when clicking outside.
+        ['changePasswordModal', 'deleteAccountModal'].forEach(function (id) {
+            document.getElementById(id).addEventListener('click', function (e) {
+                if (e.target === this) this.classList.remove('active');
+            });
+        });
 
         // ============================================
         // NOTIFICATION SYSTEM

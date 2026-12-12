@@ -291,6 +291,7 @@
         </div>
     </div>
 
+    <script src="/js/api.js"></script>
     <script>
         const username = document.getElementById('username');
         const password = document.getElementById('password');
@@ -307,8 +308,9 @@
         // Username validation (letters, numbers, periods, underscores)
         const usernameRegex = /^[a-zA-Z0-9._]+$/;
         
-        // Password validation (letters, numbers, special characters, min 8)
-        const passwordRegex = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+        // Password validation: 8-128 chars with a letter, a number, and a symbol.
+        // This matches Services/PasswordPolicy.cs on the server (any symbol counts).
+        const passwordRegex = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,128}$/;
 
         username.addEventListener('input', function() {
             if (this.value && !usernameRegex.test(this.value)) {
@@ -388,7 +390,7 @@
             }
         });
 
-        signupForm.addEventListener('submit', function(e) {
+        signupForm.addEventListener('submit', async function(e) {
             e.preventDefault();
 
             // Validate all fields
@@ -423,10 +425,29 @@
                 return;
             }
 
-            // All validations passed
-            alert('Account created successfully! Redirecting to login page...');
-            // Redirect to login page (you can change this URL)
-            window.location.href = 'Log in page.html';
+            const submit = signupForm.querySelector('button[type="submit"]');
+            submit.disabled = true;
+
+            try {
+                // The server creates the account, hashes the password, and signs
+                // the player in, so they can go straight to onboarding.
+                const payload = await JM.signup(username.value.trim(), password.value);
+
+                localStorage.setItem('loggedInUsername', payload.user.username);
+                localStorage.removeItem('loggedInPassword');
+
+                window.location.href = 'Onboard.html';
+            } catch (err) {
+                if (err.status === 409 || /username/i.test(err.message)) {
+                    username.classList.add('error');
+                    usernameError.textContent = err.message;
+                    usernameError.classList.add('show');
+                } else {
+                    alert(err.message);
+                }
+            } finally {
+                submit.disabled = false;
+            }
         });
 
             loginLink.addEventListener('click', function(e) {

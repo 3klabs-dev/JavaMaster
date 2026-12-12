@@ -71,7 +71,7 @@ website instead.
 ## Step 2 — Get the code
 
 ```bash
-git clone https://github.com/3klabs-dev/JavaMaster.git
+git clone https://github.com/annptrcsxia/JavaMaster.git
 cd JavaMaster
 ```
 
@@ -174,19 +174,21 @@ dotnet test tests/JavaMaster.Api.Tests/JavaMaster.Api.Tests.csproj
 ```
 
 The tests do not need SQL Server. They check the answer rules, deck study rules,
-rank boundaries, streak rules, the shape of validation errors, and the deck API
-access rules.
+rank boundaries, streak rules, the shape of validation errors, the accounts,
+password and delete-account flows, deck archives and leaderboards, and the deck
+API access rules.
 
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 52, Skipped: 0, Total: 52
+Passed! - Failed: 0, Passed: 75, Skipped: 0, Total: 75
 ```
 
 ### Automatic checks on GitHub
 
-GitHub Actions runs the build and the tests on every push to `master` or `main`,
-and on every pull request. The workflow is in `.github/workflows/ci.yml`.
+GitHub Actions runs the build and the tests on every push to `master`, `main`,
+or `integration/tri`, and on every pull request. The workflow is in
+`.github/workflows/ci.yml`.
 
 Open the **Actions** tab on GitHub to see the result.
 
@@ -214,22 +216,22 @@ dotnet ef database update
 
 # Using the app
 
-## Signing in (temporary)
+## Signing in
 
-There is no real login yet. Every request is made as **Test Student**, so you can
-click straight into the app and everything works.
+The app uses real username/password accounts. Sign up once, then log in with the
+same username and password. The server stores a PBKDF2 hash, sets an HTTP-only
+cookie (`jm.auth`), and every API call is scoped to that account.
 
-The **Log in** and **Sign up** pages are placeholders. The Log in page accepts
-three hardcoded accounts (`admin` / `password123`, `user1` / `mypassword`,
-`testuser` / `test123`), but they only write to the browser's `localStorage`.
-They do not talk to the server and do not change which player the API treats you
-as.
+- Usernames: 3–30 letters, numbers, periods or underscores.
+- Passwords: 8–128 characters with a letter, a number and a symbol.
+- Five failed logins lock that username for 15 minutes.
+- Changing the password signs out every other browser; deleting the account
+  clears the username and personal fields but keeps anonymized game history.
 
-When real authentication is added, it replaces `Services/CurrentUserService.cs`.
-The rest of the API should not need to change.
+The API contract is in [`docs/accounts-api.md`](docs/accounts-api.md).
 
-> Because there is no real login, do not use real student information in the app
-> yet.
+> Do not use real student information unless your deployment is protected as
+> required by your school's privacy policy.
 
 ---
 
@@ -517,8 +519,9 @@ for the main endpoints.
 
 ```text
 Controllers/          the API endpoints
+  AuthController.cs       sign up, log in, log out
   DailyController.cs      daily challenge
-  DecksController.cs      deck sharing and study sessions
+  DecksController.cs      deck sharing, study sessions, archive and leaderboard
   LearnController.cs      the learn path, questions, and rewards
   MeController.cs         the signed-in player and item use
   NotificationsController.cs  the player's notifications
@@ -532,10 +535,14 @@ Migrations/           saved database changes
 Services/             shared rules
   AnswerChecker.cs        grades an answer against the stored key
   ApiValidation.cs        makes bad requests use the same error shape
-  CurrentUserService.cs   who the caller is (temporary Test Student)
+  CurrentUserService.cs   reads the signed-in player from the login cookie
+  AuthCookieService.cs    creates/clears the login cookie
+  PasswordPolicy.cs       password rules shared by signup and settings
+  LoginThrottle.cs        locks a username after repeated failures
   DataRetention.cs        removes abandoned deck study sessions
   DeckStudy.cs            reads deck cards and grades deck answers
   GameRules.cs            shared constants
+  ProjectChecker.cs       grades the Final Test project
   RankCalculator.cs       XP to rank
   StartingKit.cs          the items a new player starts with
   StreakService.cs        daily streak bookkeeping
@@ -605,13 +612,14 @@ dotnet run --project JavaMaster.Api.csproj --launch-profile http -- --urls http:
 
 # Known gaps
 
-- **No real login.** Every request is Test Student. The Log in and Sign up pages
-  are placeholders.
 - **The Learn page still uses a fixed layout.** The API owns the path, but
   `Learn.html` has seven hardcoded nodes. Adding a new lesson in the database
   will not show it until the page is made data-driven.
-- **Test has no questions yet.** Its Test 1 page is not built, so that node
-  stays a locked placeholder for now.
+- **The Final Test needs the Java compiler.** It is graded by compiling and
+  running the project, so `Practice:EnableCompiler` must be `true` and a JDK
+  must be installed. When the compiler is off, the page explains that instead
+  of marking the answer wrong.
 - **Join Quiz / multiplayer is still a prototype.** It accepts a code but does
   not connect to a live game yet.
-- **Some settings are still browser-only** — sound preferences.
+- **Some settings are still browser-only.** Sound preferences are saved in the
+  browser, although `PATCH /api/me/preferences` already stores them per account.

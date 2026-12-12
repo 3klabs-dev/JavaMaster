@@ -44,6 +44,9 @@ namespace JavaMaster.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
+
                     b.Property<int>("ItemCount")
                         .HasColumnType("int");
 
@@ -693,6 +696,10 @@ namespace JavaMaster.Api.Migrations
                     b.Property<DateTime?>("OnboardedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -702,6 +709,10 @@ namespace JavaMaster.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("SecurityStamp")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<bool>("SfxOn")
                         .HasColumnType("bit");
 
@@ -710,6 +721,10 @@ namespace JavaMaster.Api.Migrations
 
                     b.Property<int>("TotalXp")
                         .HasColumnType("int");
+
+                    b.Property<string>("Username")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<DateTime>("XpUpdatedAt")
                         .HasColumnType("datetime2");
@@ -721,6 +736,10 @@ namespace JavaMaster.Api.Migrations
 
                     b.HasIndex("MicrosoftObjectId")
                         .IsUnique();
+
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasFilter("[Username] IS NOT NULL");
 
                     b.ToTable("Users");
                 });

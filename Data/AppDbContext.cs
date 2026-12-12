@@ -37,6 +37,12 @@ public class AppDbContext : DbContext
             e.Property(u => u.Role).HasConversion<string>().HasMaxLength(20);
             e.Property(u => u.Email).HasMaxLength(200);
             e.Property(u => u.MicrosoftObjectId).HasMaxLength(100);
+            e.Property(u => u.Username).HasMaxLength(30);
+            e.Property(u => u.PasswordHash).HasMaxLength(500);
+            e.Property(u => u.SecurityStamp).HasMaxLength(64);
+            // Existing rows and the old shared test player have no username, so
+            // the unique index only covers real accounts.
+            e.HasIndex(u => u.Username).IsUnique().HasFilter("[Username] IS NOT NULL");
             e.Property(u => u.School).HasMaxLength(100);
             e.Property(u => u.Grade).HasMaxLength(50);
             e.Property(u => u.AvatarPath).HasMaxLength(100);

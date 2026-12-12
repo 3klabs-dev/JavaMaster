@@ -191,7 +191,44 @@ public class LearnController : ControllerBase
         var q = await _db.Questions.FindAsync(questionId);
         if (q == null) return NotFound(new { error = "Question not found." });
 
-        var correct = AnswerChecker.IsCorrect(q, req.Answer);
+        var code = req.Answer.ValueKind == JsonValueKind.Object
+            && req.Answer.TryGetProperty("code", out var c)
+            && c.ValueKind == JsonValueKind.String
+                ? c.GetString()
+                : null;
+
+        var compilerEnabled = _config.GetValue<bool>("Practice:EnableCompiler");
+
+        RunResult? run = null;
+        var runnerFailed = false;
+
+        if (q.Type == QuestionType.Project)
+        {
+            // The Final Test is graded by compiling and running the whole project.
+            if (!compilerEnabled)
+                return StatusCode(503, new
+                {
+                    error = "The Final Test needs the Java compiler, which is turned off on this server."
+                });
+
+            if (!string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
+            {
+                try { run = await _runner.CompileAndRunAsync(code); }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine("Java runner failed: " + ex.Message);
+                    runnerFailed = true;
+                }
+            }
+
+            if (runnerFailed || run?.Stage == RunStage.Unavailable)
+                return StatusCode(503, new { error = "We couldn't run your code right now." });
+        }
+
+        var correct = q.Type == QuestionType.Project
+            ? run?.Stage == RunStage.Ok && ProjectChecker.IsCorrect(code!, run.StdOut)
+            : AnswerChecker.IsCorrect(q, req.Answer);
+
         _db.QuestionAttempts.Add(new QuestionAttempt
         {
             UserId = user.Id, QuestionId = q.Id, LearnNodeId = req.NodeId,
@@ -201,7 +238,7 @@ public class LearnController : ControllerBase
 
         var key = JsonSerializer.Deserialize<JsonElement>(q.AnswerKey);
         var praise  = key.TryGetProperty("correctMessage", out var m) ? m.GetString() : null;
-        var output  = key.TryGetProperty("output", out var o) ? o.GetString() : null;
+        var expectedOutput = key.TryGetProperty("output", out var o) ? o.GetString() : null;
 
         if (correct)
         {
@@ -210,27 +247,20 @@ public class LearnController : ControllerBase
                 correct = true,
                 message = praise,
                 error = (string?)null,
-                output
+                output = q.Type == QuestionType.Project ? run?.StdOut : expectedOutput
             });
         }
 
         // Wrong answer: if this is a practice question that sent code, compile
         // it to explain what Java objected to. The compiler is optional and can
         // be switched off with Practice:EnableCompiler.
-        var code = req.Answer.ValueKind == JsonValueKind.Object
-            && req.Answer.TryGetProperty("code", out var c)
-            && c.ValueKind == JsonValueKind.String
-                ? c.GetString()
-                : null;
-
         string? error = null;
         string? shown = null;
         var help = q.Explanation;
 
-        var compilerEnabled = _config.GetValue<bool>("Practice:EnableCompiler");
-        if (compilerEnabled && !string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
+        if (compilerEnabled && !runnerFailed && run == null
+            && !string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
         {
-            RunResult? run = null;
             try
             {
                 run = await _runner.CompileAndRunAsync(code);
@@ -244,33 +274,37 @@ public class LearnController : ControllerBase
                 error = "We couldn't run your code right now.";
                 help = "Your code is fine. Please try again in a moment.";
             }
+        }
 
-            if (run != null)
+        if (run != null && error == null)
+        {
+            switch (run.Stage)
             {
-                switch (run.Stage)
-                {
-                    case RunStage.CompileError:
-                        var friendly = await _friendly.TranslateAsync(run.StdErr, code);
-                        error = friendly.Line is int line ? $"Line {line}: {friendly.Message}" : friendly.Message;
-                        help = friendly.Help;
-                        break;
-                    case RunStage.Ok:
-                        shown = run.StdOut;   // compiles, but the result is wrong
-                        break;
-                    case RunStage.Busy:
-                        error = "The server is busy right now.";
-                        help = "Wait a few seconds and try again.";
-                        break;
-                    case RunStage.CompileTimedOut:
-                    case RunStage.RunTimedOut:
-                        error = "Your code took too long to run.";
-                        help = "Check for a loop that never ends.";
-                        break;
-                    case RunStage.RuntimeError:
-                        error = "Your program stopped because of an error.";
-                        help = "Read your code again and check what each line does.";
-                        break;
-                }
+                case RunStage.CompileError:
+                    var friendly = await _friendly.TranslateAsync(run.StdErr, code!);
+                    error = friendly.Line is int line ? $"Line {line}: {friendly.Message}" : friendly.Message;
+                    help = friendly.Help;
+                    break;
+                case RunStage.Ok:
+                    shown = run.StdOut;   // compiles, but the result is wrong
+                    break;
+                case RunStage.Unavailable:
+                    error = "We couldn't run your code right now.";
+                    help = "Your code is fine. Please try again in a moment.";
+                    break;
+                case RunStage.Busy:
+                    error = "The server is busy right now.";
+                    help = "Wait a few seconds and try again.";
+                    break;
+                case RunStage.CompileTimedOut:
+                case RunStage.RunTimedOut:
+                    error = "Your code took too long to run.";
+                    help = "Check for a loop that never ends.";
+                    break;
+                case RunStage.RuntimeError:
+                    error = "Your program stopped because of an error.";
+                    help = "Read your code again and check what each line does.";
+                    break;
             }
         }
 

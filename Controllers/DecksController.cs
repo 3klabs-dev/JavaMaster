@@ -41,6 +41,7 @@ public class DecksController : ControllerBase
     public record DeckRevealRequest(Guid SessionId, int CardIndex);
     public record DeckHintRequest(Guid SessionId, int CardIndex, int[]? Exclude);
     public record DeckFinishRequest(Guid SessionId);
+    public record ArchiveRequest(bool Archived);
 
     private record StudyAnswerState(bool FirstTryCorrect, int Attempts);
 
@@ -65,7 +66,7 @@ public class DecksController : ControllerBase
         var user = await _me.GetAsync();
         var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
         if (deck == null) return NotFound(new { error = "Deck not found." });
-        if (deck.OwnerUserId != user.Id && deck.Share != "public")
+        if (deck.OwnerUserId != user.Id && (deck.Share != "public" || deck.IsArchived))
             return NotFound(new { error = "Deck not found." });
 
         return deck.OwnerUserId == user.Id
@@ -83,7 +84,7 @@ public class DecksController : ControllerBase
 
         var found = await _db.Decks
             .AsNoTracking()
-            .Where(d => d.ShareCode == clean && d.Share == "public")
+            .Where(d => d.ShareCode == clean && d.Share == "public" && !d.IsArchived)
             .Select(d => new { d.Id })
             .FirstOrDefaultAsync();
 
@@ -128,15 +129,26 @@ public class DecksController : ControllerBase
         return Ok(Summary(deck, user.Id));
     }
 
+    // Permanent delete: archived decks only. Progress, sessions and history
+    // belong to the deck, so they go with it.
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
         var user = await _me.GetAsync();
         var deck = await _db.Decks.FirstOrDefaultAsync(d => d.Id == id && d.OwnerUserId == user.Id);
         if (deck == null) return NotFound(new { error = "Deck not found." });
+        if (!deck.IsArchived) return BadRequest(new { error = "Archive the deck first." });
 
+        await using var tx = await _db.Database.BeginTransactionAsync();
+
+        _db.DeckStudySessions.RemoveRange(
+            await _db.DeckStudySessions.Where(s => s.DeckId == id).ToListAsync());
+        _db.UserDeckProgress.RemoveRange(
+            await _db.UserDeckProgress.Where(p => p.DeckId == id).ToListAsync());
         _db.Decks.Remove(deck);
         await _db.SaveChangesAsync();
+
+        await tx.CommitAsync();
         return NoContent();
     }
 
@@ -158,13 +170,29 @@ public class DecksController : ControllerBase
         return Ok(new { id = deck.Id, share = deck.Share });
     }
 
+    // Archive / Restore: does not move UpdatedAt, because it is not an edit.
+    [HttpPatch("{id:int}/archive")]
+    public async Task<IActionResult> SetArchive(int id, [FromBody] ArchiveRequest? req)
+    {
+        if (req == null) return BadRequest(new { error = "Missing archive state." });
+
+        var user = await _me.GetAsync();
+        var deck = await _db.Decks.FirstOrDefaultAsync(d => d.Id == id && d.OwnerUserId == user.Id);
+        if (deck == null) return NotFound(new { error = "Deck not found." });
+
+        deck.IsArchived = req.Archived;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { id = deck.Id, isArchived = deck.IsArchived });
+    }
+
     // Starts a study session. The browser gets questions without answer keys.
     [HttpGet("{id:int}/study")]
     public async Task<IActionResult> Study(int id)
     {
         var user = await _me.GetAsync();
         var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
-        if (deck == null || (deck.OwnerUserId != user.Id && deck.Share != "public"))
+        if (deck == null || (deck.OwnerUserId != user.Id && (deck.Share != "public" || deck.IsArchived)))
             return NotFound(new { error = "Deck not found." });
 
         var questions = DeckStudy.Questions(deck.Cards);
@@ -371,6 +399,62 @@ public class DecksController : ControllerBase
             firstTime,
             accuracy,
             bestAccuracy = progress.BestAccuracy
+        });
+    }
+
+    // Leaderboard: one row per player, using their best passed run. Failed runs
+    // (at or below 40%) are left out. Your own row is returned even if it is
+    // outside the top ten.
+    [HttpGet("{id:int}/leaderboard")]
+    public async Task<IActionResult> Leaderboard(int id)
+    {
+        var user = await _me.GetAsync();
+        var deck = await _db.Decks.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        if (deck == null || (deck.OwnerUserId != user.Id && (deck.Share != "public" || deck.IsArchived)))
+            return NotFound(new { error = "Deck not found." });
+
+        var ranks = await _db.Ranks.AsNoTracking().ToListAsync();
+
+        var rows = await _db.UserDeckProgress
+            .Where(p => p.DeckId == id && p.BestAccuracy > GameRules.DeckFailAccuracy)
+            .Join(_db.Users.Where(u => !u.IsDeleted), p => p.UserId, u => u.Id,
+                  (p, u) => new
+                  {
+                      p.UserId,
+                      u.FullName,
+                      u.AvatarPath,
+                      u.TotalXp,
+                      p.BestAccuracy,
+                      p.LastPlayedAt
+                  })
+            .ToListAsync();
+
+        // Highest accuracy first; the earlier run wins a tie. The order is
+        // decided here, not in SQL, so the rank number and "isYou" stay in sync.
+        var board = rows
+            .OrderByDescending(r => r.BestAccuracy)
+            .ThenBy(r => r.LastPlayedAt)
+            .Select((r, i) =>
+            {
+                var rank = RankCalculator.For(r.TotalXp, ranks);
+                return new
+                {
+                    rank = i + 1,
+                    name = r.FullName,
+                    avatar = r.AvatarPath ?? MeController.DefaultAvatar,
+                    rankName = rank.Name,
+                    rankIcon = "/rank titles/" + rank.IconFile,
+                    accuracy = r.BestAccuracy,
+                    isYou = r.UserId == user.Id
+                };
+            })
+            .ToList();
+
+        return Ok(new
+        {
+            entries = board.Take(10),
+            you = board.FirstOrDefault(b => b.isYou),
+            players = board.Count
         });
     }
 
@@ -741,6 +825,7 @@ public class DecksController : ControllerBase
             items = deck.ItemCount,
             share = deck.Share,
             shareCode = deck.ShareCode,
+            isArchived = deck.IsArchived,
             isOwner = deck.OwnerUserId == userId,
             types,
             cards,
@@ -768,6 +853,7 @@ public class DecksController : ControllerBase
             items = deck.ItemCount,
             share = deck.Share,
             shareCode = deck.ShareCode,
+            isArchived = deck.IsArchived,
             isOwner = false,
             types,
             cards = Array.Empty<object>(),

@@ -45,13 +45,24 @@
         if (e.persisted) setOpen(false);
     });
 
-    // Logout: clear session data before redirecting
+    // Logout: end the server session, clear the browser copy, then redirect
     const logoutBtn = document.getElementById('logoutBtn');
     if (logoutBtn) {
-        logoutBtn.addEventListener('click', function () {
+        logoutBtn.addEventListener('click', async function (e) {
+            e.preventDefault();
+
+            try {
+                // `JM` is a top-level const, so it is not a property of window.
+                if (typeof JM !== 'undefined') await JM.logout();
+            } catch (err) {
+                // Already signed out on the server, or the request failed. Either
+                // way the browser should still forget the old name.
+                console.error('Could not end the session cleanly', err);
+            }
+
             localStorage.removeItem('loggedInUsername');
             localStorage.removeItem('loggedInPassword');
-            // If api.js stores a token/session, clear it here too
+            window.location.href = '/pages/Log in page.html';
         });
     }
 

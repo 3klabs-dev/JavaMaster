@@ -42,16 +42,13 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
 
-        // 3. Create the temporary test player before requests can race to create it.
-        await new CurrentUserService(db).GetAsync();
-
-        // 4. Starting items for any user who has none yet (covers existing users)
+        // 3. Starting items for any user who has none yet (covers existing users)
         var usersWithoutKit = await db.Users
             .Where(u => !db.UserInventory.Any(i => i.UserId == u.Id)).ToListAsync();
         foreach (var u in usersWithoutKit)
             await StartingKit.GiveAsync(db, u);
 
-        // 5. Daily challenge pool
+        // 4. Daily challenge pool
         //    Insert only. The code puts these in the database once and then leaves
         //    them alone, so a professor can edit or retire a daily question without
         //    the next start putting the old wording back.

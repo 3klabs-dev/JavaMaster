@@ -50,6 +50,7 @@ public static class GameRules
     // Sharing and playing a deck.
     public const int DeckShareCodeLength = 6;
     public const int DeckPassAccuracy = 60;
+    public const int DeckFailAccuracy = 40;   // below this a run counts as failed
     public const int DeckCompletionXp = 120;
     public const int DeckCompletionCoins = 30;
     public const int DeckRefillCost = 3;

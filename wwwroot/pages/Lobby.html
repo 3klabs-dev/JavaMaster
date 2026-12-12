@@ -8,6 +8,7 @@
     <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Lobby-style.css">
+    <link rel="stylesheet" href="/css/archive-decks.css">
 </head>
 <body>
     <!-- Sidebar Navigation -->
@@ -115,10 +116,25 @@
                     <p class="decks-empty-text">You haven’t created any decks yet, start your first one now.</p>
                     <a href="/pages/Building-deck.html" class="create-deck-btn" id="createDeckBtn">+ Create your first deck</a>
                 </div>
+
+                <!-- Only shown when at least one deck is archived. -->
+                <div class="archived-link-wrap" id="archivedLinkWrap" hidden>
+                    <a href="/pages/Archive decks.html" class="view-archived-btn">
+                        <img src="/icons/archive.png" alt="">
+                        View archived decks
+                    </a>
+                </div>
             </section>
 
         </div>
     </main>
+
+<!-- Snackbar -->
+<div class="snackbar" id="snackbar" role="status" aria-live="polite">
+    <span id="snackText"></span>
+    <button type="button" id="snackBtn"></button>
+</div>
+
 <script src="/js/api.js"></script>
 <script src="/js/profile-dropdown.js"></script>
 <script src="/js/study-modal.js"></script>
@@ -142,6 +158,45 @@
             console.error('Could not load the decks', e);
             return [];
         }
+    }
+
+    /* ---------- snackbar ---------- */
+    let snackTimer = null;
+    let snackAction = null;
+
+    function showSnackbar(text, btnLabel, action) {
+        $('snackText').textContent = text;
+        $('snackBtn').hidden = !btnLabel;
+        $('snackBtn').textContent = btnLabel || '';
+        $('snackbar').classList.toggle('no-btn', !btnLabel);
+        snackAction = action || null;
+        $('snackbar').classList.add('show');
+        clearTimeout(snackTimer);
+        snackTimer = setTimeout(hideSnackbar, 6000);
+    }
+
+    function hideSnackbar() {
+        $('snackbar').classList.remove('show');
+        snackAction = null;
+    }
+
+    $('snackBtn').addEventListener('click', () => {
+        const action = snackAction;
+        hideSnackbar();
+        if (action) action();
+    });
+
+    async function archiveDeck(deck) {
+        try {
+            await JM.archiveDeck(deck.id, true);
+        } catch (e) {
+            showSnackbar('Could not archive the deck. Try again.');
+            return;
+        }
+        await render();
+        showSnackbar('Deck archived', 'View archived', () => {
+            location.href = '/pages/Archive decks.html';
+        });
     }
 
     /* ---------- sorting ---------- */
@@ -221,10 +276,12 @@
         panel.hidden = true;
         const shareItem = menuItem('button', 'Share', '/icons/share.png');
         shareItem.addEventListener('click', () => { closeMenus(); JMShare.open(deck.id, menuBtn); });
+        const archiveItem = menuItem('button', 'Archive', '/icons/archive.png');
+        archiveItem.addEventListener('click', () => { closeMenus(); archiveDeck(deck); });
         panel.append(
             menuItem('a', 'Edit', '/icons/edit.png', '/pages/Building-deck.html?id=' + encodeURIComponent(deck.id)),
             shareItem,
-            menuItem('button', 'Archive', '/icons/archive.png')
+            archiveItem
         );
         menuBtn.addEventListener('click', e => toggleMenu(menuBtn, panel, e.detail === 0));
 
@@ -254,10 +311,12 @@
     }
 
     async function render() {
-        decks = await loadDecks();
+        const all = await loadDecks();
+        decks = all.filter(d => !d.isArchived);
         $('decksEmptyState').hidden = decks.length > 0;
         $('decksTools').hidden = decks.length === 0;
         $('decksGrid').hidden = decks.length === 0;
+        $('archivedLinkWrap').hidden = !all.some(d => d.isArchived);
         renderGrid();
     }
 

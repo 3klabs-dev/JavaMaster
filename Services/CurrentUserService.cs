@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using JavaMaster.Api.Constants;
 using JavaMaster.Api.Data;
 using JavaMaster.Api.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -9,43 +11,40 @@ public interface ICurrentUserService
     Task<User> GetAsync();
 }
 
-// TEMPORARY: everyone is the test user until Google login is built.
-// When login exists, this is the only file that changes.
+// The user comes from the login cookie. No cookie (or a deleted account, or a
+// cookie issued before the last password change) means the request is not
+// signed in, and the API answers 401.
 public class CurrentUserService : ICurrentUserService
 {
-    public const string TestObjectId = "test-user";
-
     private readonly AppDbContext _db;
-    public CurrentUserService(AppDbContext db) => _db = db;
+    private readonly IHttpContextAccessor _http;
+
+    public CurrentUserService(AppDbContext db, IHttpContextAccessor http)
+    {
+        _db = db;
+        _http = http;
+    }
 
     public async Task<User> GetAsync()
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.MicrosoftObjectId == TestObjectId);
-        if (user != null) return user;
+        var principal = _http.HttpContext?.User;
+        var idText = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(idText, out var id))
+            throw new UnauthorizedAccessException();
 
-        user = new User
-        {
-            MicrosoftObjectId = TestObjectId,
-            Email = "test.student@example.com",
-            FullName = "Test Student",
-            Coins = GameRules.StartingCoins
-        };
-        _db.Users.Add(user);
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted);
+        if (user == null)
+            throw new UnauthorizedAccessException();
 
-        try
+        // A password change or account deletion rotates the stamp, so any other
+        // browser still holding the old cookie is signed out here.
+        if (!string.IsNullOrEmpty(user.SecurityStamp))
         {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateException)
-        {
-            // Two first requests can both try to create the test player. The
-            // unique index lets only one win. Drop the failed copy and use the
-            // row the other request created.
-            _db.Entry(user).State = EntityState.Detached;
-            return await _db.Users.FirstAsync(u => u.MicrosoftObjectId == TestObjectId);
+            var stamp = principal?.FindFirstValue(AuthClaimTypes.SecurityStamp);
+            if (stamp != user.SecurityStamp)
+                throw new UnauthorizedAccessException();
         }
 
-        await StartingKit.GiveAsync(_db, user);
         return user;
     }
 }

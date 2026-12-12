@@ -1,9 +1,10 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 
 namespace JavaMaster.Api.Services;
 
-public enum RunStage { Ok, Busy, CompileError, CompileTimedOut, RunTimedOut, RuntimeError }
+public enum RunStage { Ok, Busy, Unavailable, CompileError, CompileTimedOut, RunTimedOut, RuntimeError }
 
 public class RunResult
 {
@@ -13,9 +14,12 @@ public class RunResult
 }
 
 /// <summary>
-/// Compiles and runs one Practice.java file. Needs a JDK (javac and java on PATH, or Java:BinPath in appsettings).
-/// WARNING: this runs learner code on the server machine. Fine for development and a school demo.
-/// For a public site, run javac/java inside Docker (--network none, memory and CPU limits) or use a service such as Judge0.
+/// Compiles and runs one Practice.java file. Needs a JDK (javac and java on
+/// PATH, or Java:BinPath in appsettings).
+///
+/// WARNING: this runs learner code on the server machine. Fine for development
+/// and a school demo. For a public site, run javac/java inside Docker with no
+/// network and with memory/CPU limits, or use a service such as Judge0.
 /// </summary>
 public class JavaRunnerService
 {
@@ -26,22 +30,32 @@ public class JavaRunnerService
 
     public async Task<RunResult> CompileAndRunAsync(string code)
     {
-        if (!await _gate.WaitAsync(TimeSpan.FromSeconds(10))) return new RunResult { Stage = RunStage.Busy };
+        if (!await _gate.WaitAsync(TimeSpan.FromSeconds(10)))
+            return new RunResult { Stage = RunStage.Busy };
+
         var dir = Path.Combine(Path.GetTempPath(), "jm-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(dir, "Practice.java"), code, new UTF8Encoding(false));
+            try
+            {
+                await File.WriteAllTextAsync(Path.Combine(dir, "Practice.java"), code, new UTF8Encoding(false));
 
-            var compile = await RunAsync("javac", new[] { "-encoding", "UTF-8", "Practice.java" }, dir, 15000);
-            if (compile.TimedOut) return new RunResult { Stage = RunStage.CompileTimedOut };
-            if (compile.ExitCode != 0) return new RunResult { Stage = RunStage.CompileError, StdErr = compile.StdErr };
+                var compile = await RunAsync("javac", new[] { "-encoding", "UTF-8", "Practice.java" }, dir, 15000);
+                if (compile.TimedOut) return new RunResult { Stage = RunStage.CompileTimedOut };
+                if (compile.ExitCode != 0) return new RunResult { Stage = RunStage.CompileError, StdErr = compile.StdErr };
 
-            var run = await RunAsync("java", new[] { "-Xmx64m", "-cp", dir, "Main" }, dir, 5000);
-            if (run.TimedOut) return new RunResult { Stage = RunStage.RunTimedOut };
-            if (run.ExitCode != 0) return new RunResult { Stage = RunStage.RuntimeError, StdErr = run.StdErr };
+                var run = await RunAsync("java", new[] { "-Xmx64m", "-cp", dir, "Main" }, dir, 5000);
+                if (run.TimedOut) return new RunResult { Stage = RunStage.RunTimedOut };
+                if (run.ExitCode != 0) return new RunResult { Stage = RunStage.RuntimeError, StdErr = run.StdErr };
 
-            return new RunResult { Stage = RunStage.Ok, StdOut = run.StdOut.Replace("\r\n", "\n").TrimEnd() };
+                return new RunResult { Stage = RunStage.Ok, StdOut = run.StdOut.Replace("\r\n", "\n").TrimEnd() };
+            }
+            catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
+            {
+                // javac/java is not installed, or Java:BinPath points at the wrong folder.
+                return new RunResult { Stage = RunStage.Unavailable };
+            }
         }
         finally
         {

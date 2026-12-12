@@ -15,7 +15,7 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _factory.SeedAsync();
-        _client = _factory.CreateClient();
+        _client = await _factory.CreateSignedInClientAsync();
     }
 
     public Task DisposeAsync()
@@ -37,7 +37,7 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
     {
         using var factory = new ApiFactory();
         await factory.SeedAsync();
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateSignedInClientAsync();
 
         var buy = await client.PostAsJsonAsync("/api/shop/buy", new { code = "HINT", packSize = 5 });
         buy.EnsureSuccessStatusCode();
@@ -166,6 +166,87 @@ public class DecksApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
 
         Assert.NotEqual(1, index);   // 1 is the correct option
         Assert.True(body.GetProperty("quantity").GetInt32() < 10);   // one hint was spent
+    }
+
+    [Fact]
+    public async Task Leaderboard_ShowsTheBestPassedRun_WithRankAndIcon()
+    {
+        var study = await StartStudyAsync();
+        Assert.True(await CheckAsync(study.SessionId, selected: 1));
+
+        var complete = await _client.PostAsJsonAsync(
+            $"/api/decks/{_factory.PublicDeckId}/complete",
+            new { sessionId = study.SessionId });
+        complete.EnsureSuccessStatusCode();
+
+        var board = await _client.GetFromJsonAsync<JsonElement>(
+            $"/api/decks/{_factory.PublicDeckId}/leaderboard");
+
+        var entries = board.GetProperty("entries");
+        Assert.True(entries.GetArrayLength() >= 1);
+
+        var me = entries.EnumerateArray().First(e => e.GetProperty("isYou").GetBoolean());
+        Assert.Equal(100, me.GetProperty("accuracy").GetInt32());
+        Assert.False(string.IsNullOrEmpty(me.GetProperty("rankName").GetString()));
+        Assert.StartsWith("/rank titles/", me.GetProperty("rankIcon").GetString());
+    }
+
+    [Fact]
+    public async Task Archive_HidesTheDeck_UntilItIsRestored()
+    {
+        var created = await _client.PostAsJsonAsync("/api/decks", new
+        {
+            name = "Archive me",
+            cover = 1,
+            share = "public",
+            cards = new[]
+            {
+                new
+                {
+                    id = 1,
+                    type = "multiple-choice",
+                    question = "Pick one",
+                    options = new[] { "A", "B", "C", "D" },
+                    correct = 1
+                }
+            }
+        });
+        created.EnsureSuccessStatusCode();
+        var deckId = (await created.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id").GetInt32();
+
+        // A non-archived deck cannot be deleted permanently.
+        var earlyDelete = await _client.DeleteAsync($"/api/decks/{deckId}");
+        Assert.Equal(HttpStatusCode.BadRequest, earlyDelete.StatusCode);
+
+        var archived = await _client.PatchAsJsonAsync(
+            $"/api/decks/{deckId}/archive", new { archived = true });
+        archived.EnsureSuccessStatusCode();
+
+        var list = await _client.GetFromJsonAsync<JsonElement>("/api/decks");
+        var row = list.EnumerateArray().First(d => d.GetProperty("id").GetInt32() == deckId);
+        Assert.True(row.GetProperty("isArchived").GetBoolean());
+
+        using var other = _factory.CreateClient();
+        var signup = await other.PostAsJsonAsync("/api/auth/signup", new
+        {
+            username = "archivesnoop",
+            password = "Other1!x"
+        });
+        signup.EnsureSuccessStatusCode();
+        var hidden = await other.GetAsync($"/api/decks/{deckId}");
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+
+        var restored = await _client.PatchAsJsonAsync(
+            $"/api/decks/{deckId}/archive", new { archived = false });
+        restored.EnsureSuccessStatusCode();
+
+        var restoreDelete = await _client.DeleteAsync($"/api/decks/{deckId}");
+        Assert.Equal(HttpStatusCode.BadRequest, restoreDelete.StatusCode);
+
+        await _client.PatchAsJsonAsync($"/api/decks/{deckId}/archive", new { archived = true });
+        var deleted = await _client.DeleteAsync($"/api/decks/{deckId}");
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
     }
 
     private async Task<(Guid SessionId, JsonElement Body)> StartStudyAsync()

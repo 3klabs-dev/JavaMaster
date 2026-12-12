@@ -20,9 +20,14 @@ This branch combines `fork/master` (3klabs-dev/JavaMaster) with the original
 
 ## Database
 
-The migration history is now the fork chain plus one new migration:
+The migration history is now the fork chain plus these migrations:
 
 - `20261205081916_AddFriendlyErrorRules`
+- `20261212181751_AddAccounts`
+- `20261212182028_AddDeckArchive`
+
+The accounts and archive work is in `feature/upstream-sync` and is based on the
+newer `fork/master` accounts plus the upstream archive/leaderboard UI.
 
 Do **not** reuse a database that was created by either old branch. The two old
 chains created different `Decks` schemas. For a clean run:
@@ -42,4 +47,4 @@ care about, export it first; this branch intentionally does not merge the old
 dotnet test tests/JavaMaster.Api.Tests/JavaMaster.Api.Tests.csproj
 ```
 
-Expected: 52 passing tests.
+Expected: 75 passing tests.
