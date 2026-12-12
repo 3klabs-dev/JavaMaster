@@ -181,7 +181,7 @@ API access rules.
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 75, Skipped: 0, Total: 75
+Passed! - Failed: 0, Passed: 79, Skipped: 0, Total: 79
 ```
 
 ### Automatic checks on GitHub
@@ -462,15 +462,34 @@ On a wrong Practice answer, the server can compile the learner's `Practice.java`
 and translate the first `javac` error into a friendly message. This is useful
 in a classroom demo, but it runs learner-supplied code on the server machine.
 
-It is **off by default**. To turn it on, set:
+It is **on in Development only** (`appsettings.Development.json`) and off in
+other environments. To turn it on elsewhere, set:
 
 ```json
 "Practice": { "EnableCompiler": true }
 ```
 
-and make sure a JDK (`javac` and `java`) is on `PATH`, or set `Java:BinPath` in
-`appsettings.json`. For a public deployment, run the compiler in a sandbox
-(for example a container with no network) rather than directly on the host.
+The app finds the JDK in this order:
+
+1. `Java:BinPath` in configuration
+2. `JAVA_HOME`
+3. common Windows JDK folders such as `C:\Program Files\Microsoft\jdk-*\bin`
+4. `javac` on `PATH`
+
+At startup the log says whether the compiler is ready:
+
+```text
+Practice compiler: enabled (C:\Program Files\Microsoft\jdk-21...\bin\javac.exe).
+```
+
+Code submissions are limited to 10 per player per minute, on top of the
+15-second compile timeout, 5-second run timeout, 64 MB heap cap, and two
+concurrent runs.
+
+For a public deployment, still run this in a sandbox (for example a container
+with no network) rather than directly on the host. Development mode is fine for
+a local demo, but it executes learner code with the server account's
+permissions.
 
 # The API at a glance
 

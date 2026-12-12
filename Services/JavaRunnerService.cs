@@ -25,8 +25,91 @@ public class JavaRunnerService
 {
     private readonly SemaphoreSlim _gate = new(2);   // at most 2 programs at the same time
     private readonly string? _bin;
+    private readonly string? _javacPath;
 
-    public JavaRunnerService(IConfiguration config) => _bin = config["Java:BinPath"];
+    public JavaRunnerService(IConfiguration config)
+    {
+        _bin = ResolveBin(config["Java:BinPath"]);
+        _javacPath = FindJavac(_bin);
+    }
+
+    /// <summary>True when javac could be found at startup.</summary>
+    public bool CompilerAvailable => _javacPath != null;
+
+    /// <summary>Full path to javac, for the startup log. Null when it was not found.</summary>
+    public string? JavacPath => _javacPath;
+
+    private static string JavacFile => OperatingSystem.IsWindows() ? "javac.exe" : "javac";
+
+    private static string? ResolveBin(string? configured)
+    {
+        if (!string.IsNullOrWhiteSpace(configured))
+            return configured.Trim().Trim('"');
+
+        // A standard JDK installation sets JAVA_HOME.
+        var javaHome = Environment.GetEnvironmentVariable("JAVA_HOME");
+        if (!string.IsNullOrWhiteSpace(javaHome))
+        {
+            var bin = Path.Combine(javaHome.Trim().Trim('"'), "bin");
+            if (File.Exists(Path.Combine(bin, JavacFile))) return bin;
+        }
+
+        // Common Windows install folders. This keeps a local demo working even
+        // when the JDK was installed but its bin folder is not on PATH.
+        if (OperatingSystem.IsWindows())
+        {
+            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            var roots = new[]
+            {
+                Path.Combine(programFiles, "Microsoft"),
+                Path.Combine(programFiles, "Java"),
+                Path.Combine(programFiles, "Eclipse Adoptium"),
+                Path.Combine(programFiles, "Amazon Corretto"),
+                Path.Combine(programFiles, "Zulu"),
+            };
+
+            foreach (var root in roots)
+            {
+                if (!Directory.Exists(root)) continue;
+                string[] candidates;
+                try
+                {
+                    candidates = Directory.GetDirectories(root, "jdk*", SearchOption.TopDirectoryOnly);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                foreach (var candidate in candidates.OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase))
+                {
+                    var bin = Path.Combine(candidate, "bin");
+                    if (File.Exists(Path.Combine(bin, JavacFile))) return bin;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static string? FindJavac(string? bin)
+    {
+        if (!string.IsNullOrWhiteSpace(bin))
+        {
+            var path = Path.Combine(bin, JavacFile);
+            return File.Exists(path) ? path : null;
+        }
+
+        // No configured/auto-detected bin: javac may still be on PATH.
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "")
+                     .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var path = Path.Combine(dir.Trim('"'), JavacFile);
+            if (File.Exists(path)) return path;
+        }
+
+        return null;
+    }
 
     public async Task<RunResult> CompileAndRunAsync(string code)
     {

@@ -18,6 +18,7 @@ builder.Services.AddDbContext<AppDbContext>(o =>
     builder.Services.AddScoped<IAuthCookieService, AuthCookieService>();
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddSingleton<LoginThrottle>();
+    builder.Services.AddSingleton<CodeSubmissionLimiter>();
     builder.Services.AddMemoryCache();
     builder.Services.AddSingleton<JavaRunnerService>();
     builder.Services.AddScoped<FriendlyErrorService>();
@@ -76,6 +77,16 @@ builder.Services.AddControllers()
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// Say whether code execution is ready before the first learner tries it.
+var compilerEnabled = app.Configuration.GetValue<bool>("Practice:EnableCompiler");
+var javaRunner = app.Services.GetRequiredService<JavaRunnerService>();
+if (!compilerEnabled)
+    app.Logger.LogInformation("Practice compiler: disabled.");
+else if (javaRunner.CompilerAvailable)
+    app.Logger.LogInformation("Practice compiler: enabled ({Javac}).", javaRunner.JavacPath);
+else
+    app.Logger.LogWarning("Practice compiler: enabled, but javac was not found.");
 
 // Apply migrations and seed data on startup. Integration tests replace the
 // database and seed their own data, so they skip this block.

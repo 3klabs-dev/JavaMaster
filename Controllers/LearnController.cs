@@ -16,6 +16,7 @@ public class LearnController : ControllerBase
     private readonly ICurrentUserService _me;
     private readonly JavaRunnerService _runner;
     private readonly FriendlyErrorService _friendly;
+    private readonly CodeSubmissionLimiter _codeLimiter;
     private readonly IConfiguration _config;
 
     public LearnController(
@@ -23,12 +24,14 @@ public class LearnController : ControllerBase
         ICurrentUserService me,
         JavaRunnerService runner,
         FriendlyErrorService friendly,
+        CodeSubmissionLimiter codeLimiter,
         IConfiguration config)
     {
         _db = db;
         _me = me;
         _runner = runner;
         _friendly = friendly;
+        _codeLimiter = codeLimiter;
         _config = config;
     }
 
@@ -208,7 +211,19 @@ public class LearnController : ControllerBase
             if (!compilerEnabled)
                 return StatusCode(503, new
                 {
-                    error = "The Final Test needs the Java compiler, which is turned off on this server."
+                    error = "The Final Test needs the Java compiler, but it is turned off for this demo."
+                });
+
+            if (!_runner.CompilerAvailable)
+                return StatusCode(503, new
+                {
+                    error = "The Java compiler is not installed or could not be found on this server."
+                });
+
+            if (!_codeLimiter.TryAcquire(user.Id))
+                return StatusCode(429, new
+                {
+                    error = "Too many code runs. Please wait a minute and try again."
                 });
 
             if (!string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
@@ -221,8 +236,13 @@ public class LearnController : ControllerBase
                 }
             }
 
-            if (runnerFailed || run?.Stage == RunStage.Unavailable)
+            if (runnerFailed)
                 return StatusCode(503, new { error = "We couldn't run your code right now." });
+            if (run?.Stage == RunStage.Unavailable)
+                return StatusCode(503, new
+                {
+                    error = "The Java compiler is not installed or could not be found on this server."
+                });
         }
 
         var correct = q.Type == QuestionType.Project
@@ -261,18 +281,31 @@ public class LearnController : ControllerBase
         if (compilerEnabled && !runnerFailed && run == null
             && !string.IsNullOrWhiteSpace(code) && code.Length <= 5000)
         {
-            try
+            if (!_runner.CompilerAvailable)
             {
-                run = await _runner.CompileAndRunAsync(code);
+                error = "The Java compiler is not installed or could not be found on this server.";
+                help = "Your code is fine. Ask your teacher to install a JDK and try again.";
             }
-            catch (Exception ex)
+            else if (!_codeLimiter.TryAcquire(user.Id))
             {
-                // javac or java could not start: no JDK on PATH and no Java:BinPath.
-                // The real cause (missing JDK) belongs in the server log, not in
-                // the learner's feedback.
-                Console.Error.WriteLine("Java runner failed: " + ex.Message);
-                error = "We couldn't run your code right now.";
-                help = "Your code is fine. Please try again in a moment.";
+                error = "Too many code runs. Please wait a minute and try again.";
+                help = "Your code is fine. Give the server a moment, then run it again.";
+            }
+            else
+            {
+                try
+                {
+                    run = await _runner.CompileAndRunAsync(code);
+                }
+                catch (Exception ex)
+                {
+                    // javac or java could not start: no JDK on PATH and no Java:BinPath.
+                    // The real cause (missing JDK) belongs in the server log, not in
+                    // the learner's feedback.
+                    Console.Error.WriteLine("Java runner failed: " + ex.Message);
+                    error = "We couldn't run your code right now.";
+                    help = "Your code is fine. Please try again in a moment.";
+                }
             }
         }
 
@@ -289,8 +322,8 @@ public class LearnController : ControllerBase
                     shown = run.StdOut;   // compiles, but the result is wrong
                     break;
                 case RunStage.Unavailable:
-                    error = "We couldn't run your code right now.";
-                    help = "Your code is fine. Please try again in a moment.";
+                    error = "The Java compiler is not installed or could not be found on this server.";
+                    help = "Your code is fine. Ask your teacher to install a JDK and try again.";
                     break;
                 case RunStage.Busy:
                     error = "The server is busy right now.";
