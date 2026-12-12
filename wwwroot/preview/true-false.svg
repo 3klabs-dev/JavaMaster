@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" role="img" aria-label="True or false preview">
+  <rect x="1" y="1" width="358" height="138" rx="16" fill="#2c2926" stroke="#4a4541"/>
+  <text x="20" y="30" fill="#f3e6d8" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600">An int can store 3.14.</text>
+  <rect x="20" y="52" width="150" height="30" rx="15" fill="#3b82f6" fill-opacity=".2" stroke="#3b82f6"/>
+  <text x="82" y="71" fill="#bcd7ff" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600">True</text>
+  <rect x="184" y="52" width="150" height="30" rx="15" fill="#3a3530" stroke="#57504a"/>
+  <text x="245" y="71" fill="#cfc3b8" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600">False</text>
+  <text x="20" y="110" fill="#8f857c" font-family="Inter, Arial, sans-serif" font-size="9">Decide whether the statement is true or false.</text>
+</svg>

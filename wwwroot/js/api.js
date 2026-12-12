@@ -65,22 +65,30 @@ const JM = {
 };
 
 /*
-  The chosen avatar belongs to the account, so the navbar reads it from the
-  server instead of from the browser. The profile page sets the avatar itself
-  the moment it saves one, so it opts out of this.
+  The chosen avatar and sound settings belong to the account, not the browser.
+  Every signed-in page reads them once, so a new device uses the saved settings
+  without first opening Settings. The profile page sets its own avatar, so it
+  opts out of the avatar part with JM_OWNS_AVATAR.
 */
-async function syncNavbarAvatar() {
+function applyAccountPreferences(me) {
+    if (!me || !me.preferences) return;
+    localStorage.setItem('backgroundMusicEnabled', me.preferences.musicOn !== false);
+    localStorage.setItem('soundEffectsEnabled', me.preferences.sfxOn !== false);
+    localStorage.setItem('notificationSoundsEnabled', me.preferences.notifSoundOn !== false);
+}
+
+async function syncNavbarProfile() {
+    if (isPublicPage()) return;
     const el = document.getElementById('navbarAvatar');
-    if (!el) return;
     try {
         const me = await JM.me();
-        if (me && me.avatar) el.src = me.avatar;
+        applyAccountPreferences(me);
+        if (!window.JM_OWNS_AVATAR && el && me.avatar) el.src = me.avatar;
     } catch (e) {
-        console.error('Could not load the avatar from the server', e);
+        console.error('Could not load the profile from the server', e);
     }
 }
 
 window.addEventListener('DOMContentLoaded', function () {
-    if (window.JM_OWNS_AVATAR) return;
-    syncNavbarAvatar();
+    syncNavbarProfile();
 });

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" role="img" aria-label="Multiple choice preview">
+  <rect x="1" y="1" width="358" height="138" rx="16" fill="#2c2926" stroke="#4a4541"/>
+  <text x="20" y="28" fill="#f3e6d8" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600">Which one is a String?</text>
+  <rect x="20" y="40" width="150" height="18" rx="8" fill="#1fbf8f" fill-opacity=".22" stroke="#1fbf8f"/>
+  <text x="32" y="53" fill="#bff4df" font-family="Inter, Arial, sans-serif" font-size="10">"Java"</text>
+  <rect x="184" y="40" width="150" height="18" rx="8" fill="#3a3530" stroke="#57504a"/>
+  <text x="196" y="53" fill="#cfc3b8" font-family="Inter, Arial, sans-serif" font-size="10">42</text>
+  <rect x="20" y="66" width="150" height="18" rx="8" fill="#3a3530" stroke="#57504a"/>
+  <text x="32" y="79" fill="#cfc3b8" font-family="Inter, Arial, sans-serif" font-size="10">true</text>
+  <rect x="184" y="66" width="150" height="18" rx="8" fill="#3a3530" stroke="#57504a"/>
+  <text x="196" y="79" fill="#cfc3b8" font-family="Inter, Arial, sans-serif" font-size="10">3.14</text>
+  <text x="20" y="112" fill="#8f857c" font-family="Inter, Arial, sans-serif" font-size="9">Choose one of four options.</text>
+</svg>

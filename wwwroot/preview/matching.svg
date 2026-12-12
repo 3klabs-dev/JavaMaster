@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" role="img" aria-label="Matching preview">
+  <rect x="1" y="1" width="358" height="138" rx="16" fill="#2c2926" stroke="#4a4541"/>
+  <text x="20" y="26" fill="#f3e6d8" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600">Match each item with its pair.</text>
+  <rect x="20" y="40" width="120" height="18" rx="8" fill="#3a3530" stroke="#57504a"/>
+  <text x="30" y="53" fill="#d9cdc2" font-family="Inter, Arial, sans-serif" font-size="10">int</text>
+  <rect x="20" y="66" width="120" height="18" rx="8" fill="#3a3530" stroke="#57504a"/>
+  <text x="30" y="79" fill="#d9cdc2" font-family="Inter, Arial, sans-serif" font-size="10">String</text>
+  <rect x="220" y="40" width="120" height="18" rx="8" fill="#3a3530" stroke="#57504a"/>
+  <text x="230" y="53" fill="#d9cdc2" font-family="Inter, Arial, sans-serif" font-size="10">"hello"</text>
+  <rect x="220" y="66" width="120" height="18" rx="8" fill="#8b5cf6" fill-opacity=".2" stroke="#8b5cf6"/>
+  <text x="230" y="79" fill="#ddd0ff" font-family="Inter, Arial, sans-serif" font-size="10">number</text>
+  <path d="M140 49 H220" stroke="#8b5cf6" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <path d="M140 75 H220" stroke="#6d625a" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <text x="20" y="112" fill="#8f857c" font-family="Inter, Arial, sans-serif" font-size="9">Pair the items on the left with the answers on the right.</text>
+</svg>

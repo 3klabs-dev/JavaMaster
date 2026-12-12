@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" role="img" aria-label="Drag and drop code preview">
+  <rect x="1" y="1" width="358" height="138" rx="16" fill="#211f1d" stroke="#4a4541"/>
+  <text x="20" y="26" fill="#f3e6d8" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600">Put the code in the right order.</text>
+  <rect x="20" y="40" width="130" height="22" rx="11" fill="#ef476f" fill-opacity=".2" stroke="#ef476f"/>
+  <text x="32" y="55" fill="#ffd6df" font-family="Consolas, monospace" font-size="10">int score = 5;</text>
+  <rect x="20" y="70" width="150" height="22" rx="11" fill="#3a3530" stroke="#57504a"/>
+  <text x="32" y="85" fill="#cfc3b8" font-family="Consolas, monospace" font-size="10">score += 3;</text>
+  <rect x="20" y="100" width="180" height="22" rx="11" fill="#3a3530" stroke="#57504a"/>
+  <text x="32" y="115" fill="#cfc3b8" font-family="Consolas, monospace" font-size="10">System.out.println(score);</text>
+  <path d="M210 86 H300 M290 80 L300 86 L290 92" fill="none" stroke="#ef476f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

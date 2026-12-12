@@ -284,11 +284,11 @@ function refreshModal() {
     }
     desc.hidden = false;
     desc.textContent = t.desc;
-    // Preview animation: /preview/<type id>.gif. Until the file exists, a short note is shown instead.
+    // Small static mockups shipped with the app; no external preview assets needed.
     img.onload = () => { img.hidden = false; text.hidden = true; };
-    img.onerror = () => { img.hidden = true; text.hidden = false; text.textContent = 'Preview coming soon'; };
+    img.onerror = () => { img.hidden = true; text.hidden = false; text.textContent = 'Preview unavailable'; };
     img.alt = t.label + ' preview';
-    img.src = '/preview/' + t.id + '.gif';
+    img.src = '/preview/' + t.id + '.svg';
 }
 
 function openModal() {

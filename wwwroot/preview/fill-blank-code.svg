@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" role="img" aria-label="Fill in the blanks code preview">
+  <rect x="1" y="1" width="358" height="138" rx="16" fill="#211f1d" stroke="#4a4541"/>
+  <text x="20" y="26" fill="#f3e6d8" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600">Fill in the missing code.</text>
+  <text x="20" y="56" fill="#e8d9c5" font-family="Consolas, monospace" font-size="11">int age =</text>
+  <rect x="94" y="43" width="44" height="19" rx="5" fill="#f59e0b" fill-opacity=".18" stroke="#f59e0b" stroke-dasharray="3 3"/>
+  <text x="20" y="82" fill="#e8d9c5" font-family="Consolas, monospace" font-size="11">System.out.println(age);</text>
+  <rect x="20" y="99" width="88" height="18" rx="9" fill="#3a3530" stroke="#57504a"/>
+  <text x="31" y="112" fill="#cfc3b8" font-family="Inter, Arial, sans-serif" font-size="9">15</text>
+  <rect x="116" y="99" width="74" height="18" rx="9" fill="#3a3530" stroke="#57504a"/>
+  <text x="127" y="112" fill="#cfc3b8" font-family="Inter, Arial, sans-serif" font-size="9">"15"</text>
+</svg>

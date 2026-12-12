@@ -710,14 +710,11 @@ running learner code on the host machine.
   of marking the answer wrong.
 - **Join Quiz opens shared decks, not live games.** A valid 6-character code
   opens the public deck in Study Deck. Live multiplayer is still not built.
-- **Other pages still read the browser copy of sound settings.** The Settings
-  page saves them per account and mirrors them to `localStorage`, so a new
-  device applies the account values after Settings is opened.
-- **Deck-builder previews are placeholders.** The builder requests
-  `/preview/<type>.gif`; those assets are not in the repo yet, so it shows
-  “Preview coming soon.”
 - **Password reset is not implemented.** The login page says to ask the teacher
   or the Java Master team.
 - **Notification sounds are not live push.** A chime plays when the unread count
   grows during a badge refresh; there is no WebSocket/SSE connection.
+- **Sound settings are still cached in `localStorage`.** Signed-in pages sync
+  the account values on load, but a page that never loads `js/api.js` keeps the
+  browser copy.
 
