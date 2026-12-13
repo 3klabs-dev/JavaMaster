@@ -8,6 +8,7 @@
     <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Progress-style.css">
+    <link rel="stylesheet" href="/css/reference-components.css">
 </head>
 <body>
 
@@ -106,7 +107,17 @@
             <h3 class="rank-name" id="levelTitle">Starter</h3>
             <p class="rank-sub">Rank</p>
 
-            <span class="xp-pill" id="levelXP">0/300 XP</span>
+            <span class="xp-pill" id="levelXP" role="status" aria-label="Rank progress">
+                <span class="xp-ring" aria-hidden="true">
+                    <svg viewBox="0 0 44 44">
+                        <circle class="xp-ring-track" cx="22" cy="22" r="18"></circle>
+                        <circle class="xp-ring-fill" id="xpRingFill" cx="22" cy="22" r="18"
+                                stroke-dasharray="113.1" stroke-dashoffset="113.1"></circle>
+                    </svg>
+                    <span class="xp-ring-value" id="xpRingValue">0%</span>
+                </span>
+                <span class="xp-pill-text" id="levelXPText">0/300 XP</span>
+            </span>
 
             <div class="xp-bar">
                 <div class="xp-fill" id="xpProgress" style="width: 0%"></div>
@@ -145,6 +156,7 @@
     <script src="/js/notification-manager.js"></script>
     <script src="/js/coins-sync.js"></script>
     <script src="/js/profile-dropdown.js"></script>
+    <script src="/js/topbar-search.js"></script>
     <script src="/js/study-modal.js"></script>
     <script>
 
@@ -251,10 +263,25 @@
 
             // Rank: name ("Starter"), XP pill ("50/180 XP"), XP bar and rank icon
             const xpFill = document.getElementById('xpProgress');
+            const xpPct = Number.isFinite(xpProgress)
+                ? Math.max(0, Math.min(xpProgress, 100))
+                : 0;
             document.getElementById('levelTitle').textContent = currentLevel.name;
-            document.getElementById('levelXP').textContent = `${totalXP}/${currentLevel.xpRange[1]} XP`;
-            xpFill.style.width = Math.min(xpProgress, 100) + '%';
+            document.getElementById('levelXPText').textContent =
+                `${totalXP}/${currentLevel.xpRange[1]} XP`;
+            xpFill.style.width = xpPct + '%';
             xpFill.classList.toggle('started', totalXP > 0);
+
+            // Circular gauge in the reference style: 2π × 18 ≈ 113.1
+            const ringFill = document.getElementById('xpRingFill');
+            if (ringFill) {
+                const circumference = 2 * Math.PI * 18;
+                ringFill.style.strokeDasharray = circumference;
+                ringFill.style.strokeDashoffset =
+                    circumference * (1 - xpPct / 100);
+            }
+            const ringValue = document.getElementById('xpRingValue');
+            if (ringValue) ringValue.textContent = Math.round(xpPct) + '%';
 
             document.getElementById('rankIcon').src = currentLevel.iconPath;
         }

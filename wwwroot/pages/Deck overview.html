@@ -381,6 +381,7 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="/css/reference-components.css">
 </head>
 <body>
 
@@ -482,6 +483,7 @@
     <script src="/js/api.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/profile-dropdown.js"></script>
+    <script src="/js/topbar-search.js"></script>
     <script src="/js/deck-utils.js"></script>
     <script src="/js/share-deck.js"></script>
     <script src="/js/study-modal.js"></script>
@@ -526,8 +528,21 @@
             return box;
         }
 
+        const TYPE_ICONS = {
+            'multiple-choice': '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>',
+            'true-false': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>',
+            'matching': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h9M8 12h9M8 17h9"/><circle cx="4" cy="7" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="17" r="1"/></svg>',
+            'fill-blank-code': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg>',
+            'drag-drop-code': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>'
+        };
+
         function renderCard(c) {
             const card = el('article', 'q-card');
+            card.dataset.type = c.type;
+
+            const typeIcon = el('span', 'q-type-icon');
+            typeIcon.innerHTML = TYPE_ICONS[c.type] || TYPE_ICONS['multiple-choice'];
+
             const top = el('div', 'q-text');
             top.appendChild(el('p', 'q-question', c.question));
             const answer = el('div', 'q-answer');
@@ -552,7 +567,11 @@
                 });
             }
 
-            card.append(top, answer);
+            const status = el('span', 'q-row-status', '\u2713');
+            status.title = 'Answer shown';
+            status.setAttribute('aria-label', 'Answer shown');
+
+            card.append(typeIcon, top, answer, status);
             return card;
         }
 
@@ -655,7 +674,20 @@
             (deck.types || []).forEach(t => tags.appendChild(el('span', 'ov-chip', TYPE_LABELS[t] || t)));
 
             const list = $('ovCards');
-            if (deck.isOwner) deck.cards.forEach(c => list.appendChild(renderCard(c)));
+            if (deck.isOwner) {
+                list.replaceChildren();
+
+                const head = el('div', 'ov-list-head');
+                head.appendChild(el('h3', 'ov-list-title', 'Cards in this deck'));
+
+                const meta = el('span', 'ov-list-meta');
+                meta.appendChild(el('span', 'ov-list-check', '\u2713'));
+                meta.appendChild(document.createTextNode(' Answers shown'));
+                head.appendChild(meta);
+                list.appendChild(head);
+
+                deck.cards.forEach(c => list.appendChild(renderCard(c)));
+            }
         }
 
         render();

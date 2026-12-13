@@ -8,6 +8,7 @@
     <link rel="icon" href="/logo/java-master-logo.webp" type="image/webp">
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Profile-style.css">
+    <link rel="stylesheet" href="/css/reference-components.css">
 </head>
 <body>
     <!-- Sidebar Navigation -->
@@ -113,8 +114,10 @@
                 </div>
             </section>
 
-            <!-- Feed tab (intentionally empty for now: reserved for future content) -->
-            <section class="tab-panel" id="feedPanel" hidden></section>
+            <!-- Feed tab: activity, announcements and status, ported from the reference rail -->
+            <section class="tab-panel" id="feedPanel" hidden>
+                <div id="profileFeed" aria-live="polite"></div>
+            </section>
         </div>
 
         <!-- ===== Edit view ===== -->
@@ -193,8 +196,10 @@
     <script src="/js/badge-manager.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/profile-dropdown.js"></script>
+    <script src="/js/topbar-search.js"></script>
     <script src="/js/api.js"></script>
   <script src="/js/edit-profile.js"></script>
     <script src="/js/study-modal.js"></script>
+    <script src="/js/profile-feed.js"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/css/Dashboard-navbar-style.css">
     <link rel="stylesheet" href="/css/Lobby-style.css">
     <link rel="stylesheet" href="/css/archive-decks.css">
+    <link rel="stylesheet" href="/css/reference-components.css">
 </head>
 <body>
     <!-- Sidebar Navigation -->
@@ -108,6 +109,7 @@
 
                 <!-- The decks the user created -->
                 <div class="decks-grid" id="decksGrid" hidden></div>
+                <p class="deck-search-empty" id="deckSearchEmpty" hidden></p>
 
                 <!-- Empty state (show when the user has no decks) -->
                 <div class="decks-empty" id="decksEmptyState">
@@ -137,6 +139,7 @@
 
 <script src="/js/api.js"></script>
 <script src="/js/profile-dropdown.js"></script>
+<script src="/js/topbar-search.js"></script>
 <script src="/js/study-modal.js"></script>
 <script src="/js/deck-utils.js"></script>
 <script src="/js/share-deck.js"></script>
@@ -307,7 +310,19 @@
         closeMenus();
         const grid = $('decksGrid');
         grid.innerHTML = '';
-        sortedDecks().forEach(d => grid.appendChild(deckCard(d)));
+
+        const query = (new URLSearchParams(location.search).get('q') || '').trim();
+        const q = query.toLowerCase();
+        const shown = sortedDecks().filter(d => !q ||
+            (d.name + ' ' + (d.types || []).join(' ')).toLowerCase().includes(q));
+
+        shown.forEach(d => grid.appendChild(deckCard(d)));
+
+        const empty = $('deckSearchEmpty');
+        if (empty) {
+            empty.hidden = !(q && shown.length === 0);
+            empty.textContent = empty.hidden ? '' : 'No decks match "' + query + '".';
+        }
     }
 
     async function render() {
