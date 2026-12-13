@@ -32,6 +32,42 @@ public class DeckRewardTests
         Assert.Equal("already-full", again.GetProperty("reason").GetString());
         Assert.Equal(0, again.GetProperty("xpEarned").GetInt32());
         Assert.Equal(0, again.GetProperty("coinsEarned").GetInt32());
+
+        var lower = await RunAsync(client, factory.RewardDeckId, correct: 3);
+        Assert.Equal("already-full", lower.GetProperty("reason").GetString());
+        Assert.Equal(0, lower.GetProperty("xpEarned").GetInt32());
+    }
+
+    [Fact]
+    public async Task CompletingTheSameSessionTwice_DoesNotPayTwice()
+    {
+        using var factory = new ApiFactory();
+        await factory.SeedAsync();
+        using var client = await factory.CreateSignedInClientAsync();
+
+        var start = await client.GetAsync($"/api/decks/{factory.RewardDeckId}/study");
+        start.EnsureSuccessStatusCode();
+        var study = await start.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = study.GetProperty("sessionId").GetGuid();
+
+        for (var i = 0; i < 5; i++)
+        {
+            var check = await client.PostAsJsonAsync($"/api/decks/{factory.RewardDeckId}/check", new
+            {
+                sessionId,
+                cardIndex = i,
+                answer = new { selected = 1 }
+            });
+            check.EnsureSuccessStatusCode();
+        }
+
+        var first = await client.PostAsJsonAsync(
+            $"/api/decks/{factory.RewardDeckId}/complete", new { sessionId });
+        first.EnsureSuccessStatusCode();
+
+        var second = await client.PostAsJsonAsync(
+            $"/api/decks/{factory.RewardDeckId}/complete", new { sessionId });
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
     }
 
     [Fact]

@@ -183,7 +183,7 @@ API access rules.
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 97, Skipped: 0, Total: 97
+Passed! - Failed: 0, Passed: 98, Skipped: 0, Total: 98
 ```
 
 ### Automatic checks on GitHub
@@ -743,4 +743,5 @@ running learner code on the host machine.
 - **Sound settings are still cached in `localStorage`.** Signed-in pages sync
   the account values on load, but a page that never loads `js/api.js` keeps the
   browser copy.
+
 

@@ -48,5 +48,6 @@ care about, export it first; this branch intentionally does not merge the old
 dotnet test tests/JavaMaster.Api.Tests/JavaMaster.Api.Tests.csproj
 ```
 
-Expected: 97 passing tests.
+Expected: 98 passing tests.
+
 

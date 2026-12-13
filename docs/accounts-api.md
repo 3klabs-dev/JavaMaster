@@ -259,6 +259,37 @@ Use the returned `unread` to refresh the bell badge instead of recounting.
 
 ---
 
+## Deck rewards
+
+### `POST /api/decks/{id}/complete`
+
+```json
+{ "sessionId": "..." }
+```
+
+The server calculates accuracy from the study session; the browser never sends
+a score.
+
+| Accuracy | Reward |
+|---|---|
+| 90–100% | 120 XP + 30 coins |
+| 80–89% | 90 XP + 22 coins |
+| 60–79% | 60 XP + 15 coins |
+| Below 60% | No pass |
+
+- Minimum **5 cards** to pay.
+- Own decks are allowed.
+- A replay pays only the difference up to 120/30.
+- No daily reset and no daily cap.
+
+Response fields include `accuracy`, `reason`, `xpEarned`, `coinsEarned`,
+`paidXp`, `paidCoins`, `fullXp`, `fullCoins`, and `bestAccuracy`.
+
+`reason` is one of `first-clear`, `top-up`, `already-full`, `too-small`, or
+`no-change`.
+
+---
+
 ## Deck leaderboard (already built)
 
 ### `GET /api/decks/{id}/leaderboard`
