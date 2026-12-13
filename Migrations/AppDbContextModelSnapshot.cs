@@ -801,8 +801,17 @@ namespace JavaMaster.Api.Migrations
                     b.Property<int>("BestAccuracy")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("BestAchievedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("LastPlayedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("PaidCoins")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PaidXp")
+                        .HasColumnType("int");
 
                     b.Property<int>("TimesCompleted")
                         .HasColumnType("int");

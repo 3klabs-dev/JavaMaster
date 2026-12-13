@@ -183,7 +183,7 @@ API access rules.
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 88, Skipped: 0, Total: 88
+Passed! - Failed: 0, Passed: 97, Skipped: 0, Total: 97
 ```
 
 ### Automatic checks on GitHub
@@ -269,6 +269,30 @@ that is written to `localStorage`.
 
 The browser only keeps the sound settings now (background music and sound
 effects). Notifications and the repair reminder live on the account.
+
+---
+
+## Deck rewards
+
+Deck rewards are lifetime rewards. There is no daily reset.
+
+| Accuracy | Full reward |
+|---|---|
+| 90–100% | 120 XP + 30 coins |
+| 80–89% | 90 XP + 22 coins |
+| 60–79% | 60 XP + 15 coins |
+| Below 60% | Nothing |
+
+A deck must have at least **5 cards** to pay a reward.
+
+- The first pass pays the accuracy tier.
+- A better replay pays only the difference up to the full 120/30.
+- Once a player has received the full reward for a deck, later replays pay
+  nothing.
+- Playing your own deck earns the same way.
+- Accuracy always comes from the server-side study session.
+- The leaderboard uses the best accuracy; a tie goes to whoever reached it
+  first.
 
 ---
 

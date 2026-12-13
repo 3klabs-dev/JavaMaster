@@ -32,6 +32,7 @@ public static class GameRules
 
     // A deck built in the deck builder is stored as one JSON array of cards.
     public const int DeckMinCards = 1;
+    public const int DeckMinCardsForReward = 5;
     public const int DeckCardMaxCount = 35;
     public const int DeckCardsMaxJsonLength = 200_000;
 

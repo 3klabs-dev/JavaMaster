@@ -1838,7 +1838,17 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
 
       REWARD.xp = saved.xpEarned;
       REWARD.coins = saved.coinsEarned;
-      b.textContent = saved.firstTime ? "Reward claimed" : "Finished";
+      const labels = {
+        "first-clear": "Reward claimed",
+        "top-up": "Reward topped up",
+        "already-full": "Full reward already earned",
+        "too-small": "Deck too small for reward",
+        "no-change": "No new reward"
+      };
+      b.textContent = labels[saved.reason] || "Finished";
+      b.title = saved.reason === "too-small"
+        ? "Decks need at least " + saved.minCardsForReward + " cards to pay a reward."
+        : "";
       b.classList.add("claimed");
       $("xpNum").textContent = REWARD.xp;
       $("rewardCoins").textContent = "+" + REWARD.coins;

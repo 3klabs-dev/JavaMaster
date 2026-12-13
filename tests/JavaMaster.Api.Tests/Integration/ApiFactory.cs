@@ -30,6 +30,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public int PrivateDeckId { get; private set; }
     public int PublicDeckId { get; private set; }
+    public int RewardDeckId { get; private set; }
     public int PracticeNodeId { get; private set; }
     public int PracticeQuestionId { get; private set; }
     public int ProjectNodeId { get; private set; }
@@ -151,11 +152,32 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             Cards = cards,
             QuestionTypes = "[\"multiple-choice\"]"
         };
-        db.Decks.AddRange(privateDeck, publicDeck);
+        var rewardCards = JsonSerializer.Serialize(Enumerable.Range(1, 5).Select(i => new
+        {
+            id = i,
+            type = "multiple-choice",
+            question = "Question " + i,
+            options = new[] { "A", "B" },
+            correct = 1
+        }));
+        var rewardDeck = new Deck
+        {
+            OwnerUserId = owner.Id,
+            Name = "Reward deck",
+            CoverNumber = 3,
+            ItemCount = 5,
+            Share = "public",
+            ShareCode = "REWD01",
+            Cards = rewardCards,
+            QuestionTypes = "[\"multiple-choice\"]"
+        };
+
+        db.Decks.AddRange(privateDeck, publicDeck, rewardDeck);
         await db.SaveChangesAsync();
 
         PrivateDeckId = privateDeck.Id;
         PublicDeckId = publicDeck.Id;
+        RewardDeckId = rewardDeck.Id;
 
         // A small Learn path for the compiler-behavior tests: one practice node
         // and one Final Test node. The practice node is completed so the Final

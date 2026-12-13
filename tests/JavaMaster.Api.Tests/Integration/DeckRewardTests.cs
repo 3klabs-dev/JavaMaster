@@ -1,0 +1,77 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Xunit;
+
+namespace JavaMaster.Api.Tests.Integration;
+
+public class DeckRewardTests
+{
+    [Fact]
+    public async Task Replay_TopsUpToTheFullReward_ThenStops()
+    {
+        using var factory = new ApiFactory();
+        await factory.SeedAsync();
+        using var client = await factory.CreateSignedInClientAsync();
+
+        var first = await RunAsync(client, factory.RewardDeckId, correct: 4);
+        Assert.Equal("first-clear", first.GetProperty("reason").GetString());
+        Assert.Equal(80, first.GetProperty("accuracy").GetInt32());
+        Assert.Equal(90, first.GetProperty("xpEarned").GetInt32());
+        Assert.Equal(22, first.GetProperty("coinsEarned").GetInt32());
+
+        var topUp = await RunAsync(client, factory.RewardDeckId, correct: 5);
+        Assert.Equal("top-up", topUp.GetProperty("reason").GetString());
+        Assert.Equal(100, topUp.GetProperty("accuracy").GetInt32());
+        Assert.Equal(30, topUp.GetProperty("xpEarned").GetInt32());
+        Assert.Equal(8, topUp.GetProperty("coinsEarned").GetInt32());
+        Assert.Equal(120, topUp.GetProperty("paidXp").GetInt32());
+        Assert.Equal(30, topUp.GetProperty("paidCoins").GetInt32());
+
+        var again = await RunAsync(client, factory.RewardDeckId, correct: 5);
+        Assert.Equal("already-full", again.GetProperty("reason").GetString());
+        Assert.Equal(0, again.GetProperty("xpEarned").GetInt32());
+        Assert.Equal(0, again.GetProperty("coinsEarned").GetInt32());
+    }
+
+    [Fact]
+    public async Task ADeckWithFewerThanFiveCards_PaysNothing()
+    {
+        using var factory = new ApiFactory();
+        await factory.SeedAsync();
+        using var client = await factory.CreateSignedInClientAsync();
+
+        var body = await RunAsync(client, factory.PublicDeckId, correct: 1, total: 1);
+
+        Assert.Equal("too-small", body.GetProperty("reason").GetString());
+        Assert.True(body.GetProperty("tooSmall").GetBoolean());
+        Assert.Equal(5, body.GetProperty("minCardsForReward").GetInt32());
+        Assert.Equal(0, body.GetProperty("xpEarned").GetInt32());
+        Assert.Equal(0, body.GetProperty("coinsEarned").GetInt32());
+    }
+
+    private static async Task<JsonElement> RunAsync(
+        HttpClient client, int deckId, int correct, int total = 5)
+    {
+        var start = await client.GetAsync($"/api/decks/{deckId}/study");
+        start.EnsureSuccessStatusCode();
+        var study = await start.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = study.GetProperty("sessionId").GetGuid();
+
+        for (var i = 0; i < total; i++)
+        {
+            var check = await client.PostAsJsonAsync($"/api/decks/{deckId}/check", new
+            {
+                sessionId,
+                cardIndex = i,
+                answer = new { selected = i < correct ? 1 : 0 }
+            });
+            check.EnsureSuccessStatusCode();
+        }
+
+        var complete = await client.PostAsJsonAsync(
+            $"/api/decks/{deckId}/complete", new { sessionId });
+        complete.EnsureSuccessStatusCode();
+        return await complete.Content.ReadFromJsonAsync<JsonElement>();
+    }
+}

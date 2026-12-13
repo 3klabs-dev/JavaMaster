@@ -1,8 +1,8 @@
 namespace JavaMaster.Api.Entities;
 
 /// <summary>
-/// One player's results for one deck. A deck pays its XP and coins only the
-/// first time it is passed, so replaying it cannot farm rewards.
+/// One player's results and lifetime reward for one deck. A better replay tops
+/// up the difference until the full reward is paid, then stops.
 /// </summary>
 public class UserDeckProgress
 {
@@ -15,4 +15,11 @@ public class UserDeckProgress
     public int TimesCompleted { get; set; }
     public int BestAccuracy { get; set; }
     public DateTime LastPlayedAt { get; set; } = DateTime.UtcNow;
+
+    // Lifetime reward paid for this deck. The full amount is 120 XP / 30 coins.
+    public int PaidXp { get; set; }
+    public int PaidCoins { get; set; }
+
+    // When the best accuracy was first reached. Used for leaderboard ties.
+    public DateTime? BestAchievedAt { get; set; }
 }

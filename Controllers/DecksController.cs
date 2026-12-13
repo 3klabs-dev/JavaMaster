@@ -348,15 +348,23 @@ public class DecksController : ControllerBase
 
         var progress = await _db.UserDeckProgress.FindAsync(user.Id, deck.Id);
         var firstTime = progress == null;
-        var xp = firstTime ? GameRules.DeckCompletionXp : 0;
-        var coins = firstTime ? GameRules.DeckCompletionCoins : 0;
+        var now = DateTime.UtcNow;
+
+        var tier = DeckRewardRules.For(accuracy);
+        var tooSmall = total < GameRules.DeckMinCardsForReward;
+        var dueXp = tooSmall ? 0 : tier.Xp;
+        var dueCoins = tooSmall ? 0 : tier.Coins;
+        var paidXp = progress?.PaidXp ?? 0;
+        var paidCoins = progress?.PaidCoins ?? 0;
+        var xp = Math.Max(0, dueXp - paidXp);
+        var coins = Math.Max(0, dueCoins - paidCoins);
 
         var ranks = await _db.Ranks.ToListAsync();
         var rankBefore = RankCalculator.For(user.TotalXp, ranks);
         var xpBefore = user.TotalXp;
 
         user.TotalXp += xp;
-        user.XpUpdatedAt = DateTime.UtcNow;
+        if (xp > 0) user.XpUpdatedAt = now;
         user.Coins += coins;
 
         if (progress == null)
@@ -365,16 +373,40 @@ public class DecksController : ControllerBase
             _db.UserDeckProgress.Add(progress);
         }
         progress.TimesCompleted++;
-        progress.BestAccuracy = Math.Max(progress.BestAccuracy, accuracy);
-        progress.LastPlayedAt = DateTime.UtcNow;
-        session.CompletedAt = DateTime.UtcNow;
+        if (accuracy > progress.BestAccuracy)
+        {
+            progress.BestAccuracy = accuracy;
+            progress.BestAchievedAt = now;
+        }
+        else if (progress.BestAchievedAt == null)
+        {
+            // Rows that predate the reward columns still get a stable tie time.
+            progress.BestAchievedAt = now;
+        }
+        progress.LastPlayedAt = now;
+        progress.PaidXp += xp;
+        progress.PaidCoins += coins;
+        session.CompletedAt = now;
+
+        var reason = tooSmall ? "too-small"
+                   : (xp == 0 && coins == 0)
+                       ? (progress.PaidXp >= GameRules.DeckCompletionXp
+                          && progress.PaidCoins >= GameRules.DeckCompletionCoins
+                              ? "already-full"
+                              : "no-change")
+                   : firstTime ? "first-clear" : "top-up";
 
         var rankAfter = RankCalculator.For(user.TotalXp, ranks);
-        if (firstTime)
+        if (firstTime && xp > 0)
             NotificationService.Add(
                 _db, user.Id,
                 $"You finished {deck.Name}. +{xp} XP, +{coins} coins.",
                 "🎉", "deck");
+        else if (!firstTime && xp > 0)
+            NotificationService.Add(
+                _db, user.Id,
+                $"Deck reward improved for {deck.Name}. +{xp} XP, +{coins} coins.",
+                "⭐", "deck");
         if (rankAfter.Name != rankBefore.Name)
             NotificationService.Add(
                 _db, user.Id,
@@ -398,13 +430,21 @@ public class DecksController : ControllerBase
             coinsTotal = user.Coins,
             firstTime,
             accuracy,
+            percentEarned = tier.Percent,
+            reason,
+            tooSmall,
+            minCardsForReward = GameRules.DeckMinCardsForReward,
+            fullXp = GameRules.DeckCompletionXp,
+            fullCoins = GameRules.DeckCompletionCoins,
+            paidXp = progress.PaidXp,
+            paidCoins = progress.PaidCoins,
             bestAccuracy = progress.BestAccuracy
         });
     }
 
     // Leaderboard: one row per player, using their best passed run. Failed runs
-    // (at or below 40%) are left out. Your own row is returned even if it is
-    // outside the top ten.
+    // (at or below 40%) are left out. A tie goes to the player who first reached
+    // that accuracy. Your own row is returned even outside the top ten.
     [HttpGet("{id:int}/leaderboard")]
     public async Task<IActionResult> Leaderboard(int id)
     {
@@ -425,15 +465,16 @@ public class DecksController : ControllerBase
                       u.AvatarPath,
                       u.TotalXp,
                       p.BestAccuracy,
+                      p.BestAchievedAt,
                       p.LastPlayedAt
                   })
             .ToListAsync();
 
-        // Highest accuracy first; the earlier run wins a tie. The order is
-        // decided here, not in SQL, so the rank number and "isYou" stay in sync.
+        // Highest accuracy first; the earlier achievement wins a tie. The order
+        // is decided here, not in SQL, so the rank number and "isYou" stay in sync.
         var board = rows
             .OrderByDescending(r => r.BestAccuracy)
-            .ThenBy(r => r.LastPlayedAt)
+            .ThenBy(r => r.BestAchievedAt ?? r.LastPlayedAt)
             .Select((r, i) =>
             {
                 var rank = RankCalculator.For(r.TotalXp, ranks);
