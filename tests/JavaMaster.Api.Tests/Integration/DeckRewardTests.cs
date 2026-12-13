@@ -39,6 +39,22 @@ public class DeckRewardTests
     }
 
     [Fact]
+    public async Task ADeckWithOnlyOneQuestionType_PaysNothing()
+    {
+        using var factory = new ApiFactory();
+        await factory.SeedAsync();
+        using var client = await factory.CreateSignedInClientAsync();
+
+        var body = await RunAsync(client, factory.SimpleDeckId, correct: 5);
+
+        Assert.Equal("too-simple", body.GetProperty("reason").GetString());
+        Assert.True(body.GetProperty("tooSimple").GetBoolean());
+        Assert.Equal(2, body.GetProperty("minTypesForReward").GetInt32());
+        Assert.Equal(0, body.GetProperty("xpEarned").GetInt32());
+        Assert.Equal(0, body.GetProperty("coinsEarned").GetInt32());
+    }
+
+    [Fact]
     public async Task CompletingTheSameSessionTwice_DoesNotPayTwice()
     {
         using var factory = new ApiFactory();

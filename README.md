@@ -183,7 +183,7 @@ API access rules.
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 98, Skipped: 0, Total: 98
+Passed! - Failed: 0, Passed: 99, Skipped: 0, Total: 99
 ```
 
 ### Automatic checks on GitHub
@@ -283,7 +283,8 @@ Deck rewards are lifetime rewards. There is no daily reset.
 | 60–79% | 60 XP + 15 coins |
 | Below 60% | Nothing |
 
-A deck must have at least **5 cards** to pay a reward.
+A deck must have at least **5 cards and at least 2 different question types**
+to pay a reward.
 
 - The first pass pays the accuracy tier.
 - A better replay pays only the difference up to the full 120/30.

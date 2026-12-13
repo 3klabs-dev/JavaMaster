@@ -1,4 +1,4 @@
-﻿# Integration notes
+# Integration notes
 
 This branch combines `fork/master` (3klabs-dev/JavaMaster) with the original
 `integration/tri` line (annptrcsxia/JavaMaster).
@@ -13,7 +13,7 @@ This branch combines `fork/master` (3klabs-dev/JavaMaster) with the original
 - The friend branch's deck-card validation was ported into the fork's
   JSON-backed `DecksController`.
 - The friend branch's optional Practice compiler was kept, but it is disabled
-  by default. See `README.md` â†’ "The Practice compiler (optional)".
+  by default. See `README.md` -> "The Practice compiler (optional)".
 - Old friend-only pages, legacy compiler-era controllers/tables, PNG/GIF media
   that was replaced by WebP, and the two incompatible deck migration chains
   were removed.
@@ -48,6 +48,6 @@ care about, export it first; this branch intentionally does not merge the old
 dotnet test tests/JavaMaster.Api.Tests/JavaMaster.Api.Tests.csproj
 ```
 
-Expected: 98 passing tests.
+Expected: 99 passing tests.
 
 

@@ -1845,16 +1845,21 @@ const hintCount = $("hintCount"), potionCount = $("potionCount");
         "top-up": "Reward topped up",
         "already-full": "Full reward already earned",
         "too-small": "Deck too small for reward",
+        "too-simple": "Deck needs more variety",
         "no-change": "No new reward"
       };
       b.textContent = labels[saved.reason] || "Finished";
       b.title = saved.reason === "too-small"
         ? "Decks need at least " + saved.minCardsForReward + " cards to pay a reward."
-        : "";
+        : saved.reason === "too-simple"
+          ? "Decks need at least " + saved.minTypesForReward + " question types to pay a reward."
+          : "";
 
       const note = $("rewardNote");
       if (saved.tooSmall) {
         note.textContent = "This deck needs at least " + saved.minCardsForReward + " cards to pay a reward.";
+      } else if (saved.tooSimple) {
+        note.textContent = "This deck needs at least " + saved.minTypesForReward + " question types to pay a reward.";
       } else if (saved.reason === "already-full") {
         note.textContent = "Full reward already earned for this deck.";
       } else {

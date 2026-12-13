@@ -352,8 +352,12 @@ public class DecksController : ControllerBase
 
         var tier = DeckRewardRules.For(accuracy);
         var tooSmall = total < GameRules.DeckMinCardsForReward;
-        var dueXp = tooSmall ? 0 : tier.Xp;
-        var dueCoins = tooSmall ? 0 : tier.Coins;
+        var typeCount = ReadQuestionTypes(deck.QuestionTypes)
+            .Distinct(StringComparer.Ordinal).Count();
+        var tooSimple = !tooSmall && typeCount < GameRules.DeckMinTypesForReward;
+        var ineligible = tooSmall || tooSimple;
+        var dueXp = ineligible ? 0 : tier.Xp;
+        var dueCoins = ineligible ? 0 : tier.Coins;
         var paidXp = progress?.PaidXp ?? 0;
         var paidCoins = progress?.PaidCoins ?? 0;
         var xp = Math.Max(0, dueXp - paidXp);
@@ -389,6 +393,7 @@ public class DecksController : ControllerBase
         session.CompletedAt = now;
 
         var reason = tooSmall ? "too-small"
+                   : tooSimple ? "too-simple"
                    : (xp == 0 && coins == 0)
                        ? (progress.PaidXp >= GameRules.DeckCompletionXp
                           && progress.PaidCoins >= GameRules.DeckCompletionCoins
@@ -433,7 +438,10 @@ public class DecksController : ControllerBase
             percentEarned = tier.Percent,
             reason,
             tooSmall,
+            tooSimple,
+            typeCount,
             minCardsForReward = GameRules.DeckMinCardsForReward,
+            minTypesForReward = GameRules.DeckMinTypesForReward,
             fullXp = GameRules.DeckCompletionXp,
             fullCoins = GameRules.DeckCompletionCoins,
             paidXp = progress.PaidXp,
@@ -509,11 +517,15 @@ public class DecksController : ControllerBase
         catch (JsonException) { return new(); }
     }
 
+    private static string[] ReadQuestionTypes(string json)
+    {
+        try { return JsonSerializer.Deserialize<string[]>(json) ?? Array.Empty<string>(); }
+        catch (JsonException) { return Array.Empty<string>(); }
+    }
+
     private static object DeckInfo(Deck deck, int userId, int items)
     {
-        string[] types;
-        try { types = JsonSerializer.Deserialize<string[]>(deck.QuestionTypes) ?? Array.Empty<string>(); }
-        catch (JsonException) { types = Array.Empty<string>(); }
+        var types = ReadQuestionTypes(deck.QuestionTypes);
 
         return new
         {

@@ -277,7 +277,7 @@ a score.
 | 60–79% | 60 XP + 15 coins |
 | Below 60% | No pass |
 
-- Minimum **5 cards** to pay.
+- Minimum **5 cards and 2 different question types** to pay.
 - Own decks are allowed.
 - A replay pays only the difference up to 120/30.
 - No daily reset and no daily cap.

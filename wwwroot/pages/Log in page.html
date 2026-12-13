@@ -175,9 +175,17 @@
             margin-bottom: 12px;
         }
 
-        .login-btn:hover {
+        .login-btn:hover:not(:disabled) {
             transform: translateY(-2px);
             box-shadow: 0 5px 20px rgba(255, 71, 87, 0.4);
+        }
+
+        .login-btn:disabled {
+            background: #999;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+            opacity: .75;
         }
 
         .create-account-link {
@@ -353,7 +361,7 @@
                     <a href="#" id="forgotPasswordLink">Forgot password?</a>
                 </div>
                 
-                <button type="submit" class="login-btn">Log in</button>
+                <button type="submit" class="login-btn" disabled>Log in</button>
             </form>
             
             <div class="create-account-link">
@@ -391,6 +399,11 @@
         const forgotPasswordModal = document.getElementById('forgotPasswordModal');
         const resetInput = document.getElementById('resetInput');
         const cancelBtn = document.getElementById('cancelBtn');
+        const loginSubmit = loginForm.querySelector('button[type="submit"]');
+
+        function updateLoginState() {
+            loginSubmit.disabled = !usernameInput.value.trim() || !passwordInput.value;
+        }
         const resetBtn = document.getElementById('resetBtn');
 
         // Toggle password visibility
@@ -477,7 +490,7 @@
                 usernameError.classList.add('show');
                 passwordError.classList.add('show');
             } finally {
-                submit.disabled = false;
+                updateLoginState();
             }
         });
 
@@ -485,12 +498,16 @@
         usernameInput.addEventListener('input', function() {
             usernameError.classList.remove('show');
             this.classList.remove('error');
+            updateLoginState();
         });
 
         passwordInput.addEventListener('input', function() {
             passwordError.classList.remove('show');
             this.classList.remove('error');
+            updateLoginState();
         });
+
+        updateLoginState();
     </script>
 </body>
 </html>

@@ -189,6 +189,40 @@
             transform: none;
         }
 
+        .pw-rules {
+            list-style: none;
+            margin: 9px 0 0;
+            padding: 0;
+            display: grid;
+            gap: 4px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, .72);
+        }
+
+        .pw-rules li {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            transition: color .15s ease, opacity .15s ease;
+            opacity: .75;
+        }
+
+        .pw-rules li::before {
+            content: "○";
+            width: 14px;
+            text-align: center;
+            font-weight: 700;
+        }
+
+        .pw-rules li.ok {
+            color: #9fe3b0;
+            opacity: 1;
+        }
+
+        .pw-rules li.ok::before {
+            content: "✓";
+        }
+
         .login-link {
             text-align: center;
             color: rgba(255, 255, 255, 0.6);
@@ -260,6 +294,12 @@
                         </svg>
                     </span>
                     <div class="error-message" id="passwordError">Min 8 chars with letters, numbers & symbols</div>
+                    <ul class="pw-rules" id="pwRules" aria-live="polite">
+                        <li data-rule="length">8–128 characters</li>
+                        <li data-rule="letter">At least one letter</li>
+                        <li data-rule="number">At least one number</li>
+                        <li data-rule="symbol">At least one symbol</li>
+                    </ul>
                 </div>
 
                 <div class="input-group">
@@ -278,7 +318,7 @@
                     <label for="terms">I agree to the <a href="Terms&Conditions_Page.html" target="_blank">Terms and Conditions</a> and <a href="PrivacyPolicy.html" target="_blank">Privacy Policy</a></label>
                 </div>
 
-                <button type="submit" class="create-btn">Create Account</button>
+                <button type="submit" class="create-btn" disabled>Create Account</button>
 
                 <div class="login-link">
                     Already have an account? <a href="Log in page.html" id="loginLink">Log in</a>
@@ -304,13 +344,37 @@
         const signupForm = document.getElementById('signupForm');
         const termsCheckbox = document.getElementById('terms');
         const loginLink = document.getElementById('loginLink');
+        const pwRules = document.getElementById('pwRules');
+        const submitBtn = signupForm.querySelector('button[type="submit"]');
 
         // Username validation (letters, numbers, periods, underscores)
-        const usernameRegex = /^[a-zA-Z0-9._]+$/;
+        const usernameRegex = /^[a-zA-Z0-9._]{3,30}$/;
         
         // Password validation: 8-128 chars with a letter, a number, and a symbol.
         // This matches Services/PasswordPolicy.cs on the server (any symbol counts).
         const passwordRegex = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,128}$/;
+
+        function updatePasswordRules() {
+            const value = password.value;
+            const checks = {
+                length: value.length >= 8 && value.length <= 128,
+                letter: /[a-zA-Z]/.test(value),
+                number: /\d/.test(value),
+                symbol: /[^a-zA-Z\d]/.test(value)
+            };
+            pwRules.querySelectorAll('[data-rule]').forEach(function (item) {
+                item.classList.toggle('ok', checks[item.dataset.rule] === true);
+            });
+        }
+
+        function updateSignupState() {
+            const valid = usernameRegex.test(username.value.trim())
+                && passwordRegex.test(password.value)
+                && confirmPassword.value !== ''
+                && confirmPassword.value === password.value
+                && termsCheckbox.checked;
+            submitBtn.disabled = !valid;
+        }
 
         username.addEventListener('input', function() {
             if (this.value && !usernameRegex.test(this.value)) {
@@ -320,6 +384,7 @@
                 this.classList.remove('error');
                 usernameError.classList.remove('show');
             }
+            updateSignupState();
         });
 
         password.addEventListener('input', function() {
@@ -335,9 +400,15 @@
             if (confirmPassword.value) {
                 validateConfirmPassword();
             }
+            updatePasswordRules();
+            updateSignupState();
         });
 
-        confirmPassword.addEventListener('input', validateConfirmPassword);
+        confirmPassword.addEventListener('input', function () {
+            validateConfirmPassword();
+            updateSignupState();
+        });
+        termsCheckbox.addEventListener('change', updateSignupState);
 
         function validateConfirmPassword() {
             if (confirmPassword.value && confirmPassword.value !== password.value) {
@@ -446,9 +517,12 @@
                     alert(err.message);
                 }
             } finally {
-                submit.disabled = false;
+                updateSignupState();
             }
         });
+
+        updatePasswordRules();
+        updateSignupState();
 
             loginLink.addEventListener('click', function(e) {
             e.preventDefault();

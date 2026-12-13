@@ -31,6 +31,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public int PrivateDeckId { get; private set; }
     public int PublicDeckId { get; private set; }
     public int RewardDeckId { get; private set; }
+    public int SimpleDeckId { get; private set; }
     public int PracticeNodeId { get; private set; }
     public int PracticeQuestionId { get; private set; }
     public int ProjectNodeId { get; private set; }
@@ -152,14 +153,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             Cards = cards,
             QuestionTypes = "[\"multiple-choice\"]"
         };
-        var rewardCards = JsonSerializer.Serialize(Enumerable.Range(1, 5).Select(i => new
+        var rewardCards = JsonSerializer.Serialize(new object[]
         {
-            id = i,
-            type = "multiple-choice",
-            question = "Question " + i,
-            options = new[] { "A", "B" },
-            correct = 1
-        }));
+            new { id = 1, type = "multiple-choice", question = "Question 1", options = new[] { "A", "B" }, correct = 1 },
+            new { id = 2, type = "multiple-choice", question = "Question 2", options = new[] { "A", "B" }, correct = 1 },
+            new { id = 3, type = "multiple-choice", question = "Question 3", options = new[] { "A", "B" }, correct = 1 },
+            new { id = 4, type = "multiple-choice", question = "Question 4", options = new[] { "A", "B" }, correct = 1 },
+            // answer=false makes selected=1 the correct answer, so the test
+            // helper can use the same answer shape for both types.
+            new { id = 5, type = "true-false", question = "Question 5", answer = false }
+        });
         var rewardDeck = new Deck
         {
             OwnerUserId = owner.Id,
@@ -169,15 +172,35 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             Share = "public",
             ShareCode = "REWD01",
             Cards = rewardCards,
+            QuestionTypes = "[\"multiple-choice\",\"true-false\"]"
+        };
+        var simpleCards = JsonSerializer.Serialize(Enumerable.Range(1, 5).Select(i => new
+        {
+            id = i,
+            type = "multiple-choice",
+            question = "Simple " + i,
+            options = new[] { "A", "B" },
+            correct = 1
+        }));
+        var simpleDeck = new Deck
+        {
+            OwnerUserId = owner.Id,
+            Name = "Simple deck",
+            CoverNumber = 4,
+            ItemCount = 5,
+            Share = "public",
+            ShareCode = "SIMP01",
+            Cards = simpleCards,
             QuestionTypes = "[\"multiple-choice\"]"
         };
 
-        db.Decks.AddRange(privateDeck, publicDeck, rewardDeck);
+        db.Decks.AddRange(privateDeck, publicDeck, rewardDeck, simpleDeck);
         await db.SaveChangesAsync();
 
         PrivateDeckId = privateDeck.Id;
         PublicDeckId = publicDeck.Id;
         RewardDeckId = rewardDeck.Id;
+        SimpleDeckId = simpleDeck.Id;
 
         // A small Learn path for the compiler-behavior tests: one practice node
         // and one Final Test node. The practice node is completed so the Final
