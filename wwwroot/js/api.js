@@ -22,7 +22,10 @@ async function api(path, options = {}) {
 }
 
 function isPublicPage() {
-    const path = window.location.pathname;
+    // Browsers keep spaces in a pathname percent-encoded, so decode it before
+    // matching "Log in page.html" and "Sign up page.html".
+    let path = window.location.pathname;
+    try { path = decodeURIComponent(path); } catch (e) { /* keep the raw path */ }
     return path === '/' ||
         /index\.html$/i.test(path) ||
         /Home\.html$/i.test(path) ||
