@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using JavaMaster.Api.Constants;
 using JavaMaster.Api.Data;
 using JavaMaster.Api.Entities;
@@ -16,9 +15,6 @@ namespace JavaMaster.Api.Controllers;
 [AllowAnonymous]
 public class AuthController : ControllerBase
 {
-    private static readonly Regex UsernamePattern =
-        new("^[a-zA-Z0-9._]{3,30}$", RegexOptions.Compiled);
-
     private readonly AppDbContext _db;
     private readonly LoginThrottle _throttle;
     private readonly IAuthCookieService _auth;
@@ -41,12 +37,12 @@ public class AuthController : ControllerBase
         var username = (req?.Username ?? "").Trim();
         var password = req?.Password ?? "";
 
-        if (!UsernamePattern.IsMatch(username))
-            return BadRequest(new { error = "Username must be 3 to 30 letters, numbers, periods or underscores." });
+        if (!UsernamePolicy.TryValidate(username, out var usernameError))
+            return BadRequest(new { error = usernameError });
         if (!PasswordPolicy.TryValidate(password, out var passwordError))
             return BadRequest(new { error = passwordError });
 
-        var normalized = username.ToLowerInvariant();
+        var normalized = UsernamePolicy.Normalize(username);
         var taken = await _db.Users.AnyAsync(u =>
             u.Username != null && u.Username.ToLower() == normalized);
         if (taken)

@@ -183,7 +183,7 @@ API access rules.
 A good run ends with:
 
 ```text
-Passed! - Failed: 0, Passed: 85, Skipped: 0, Total: 85
+Passed! - Failed: 0, Passed: 88, Skipped: 0, Total: 88
 ```
 
 ### Automatic checks on GitHub
@@ -226,7 +226,9 @@ cookie (`jm.auth`), and every API call is scoped to that account.
 
 - Usernames: 3–30 letters, numbers, periods or underscores.
 - Passwords: 8–128 characters with a letter, a number and a symbol.
-- Five failed logins lock that username for 15 minutes.
+- Three failed logins lock that username for 15 minutes.
+- Changing the login username requires the current password and signs out other
+  browsers. The display name is changed separately on the Profile page.
 - Changing the password signs out every other browser; deleting the account
   clears the username and personal fields but keeps anonymized game history.
 

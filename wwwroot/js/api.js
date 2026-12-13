@@ -6,9 +6,12 @@ async function api(path, options = {}) {
     const data = await res.json().catch(() => ({}));
 
     // A missing or expired cookie means "not signed in". Send the learner to
-    // the login page, except on the public pages and inside the auth calls
-    // themselves (where a 401 is a normal wrong-password answer).
-    if (res.status === 401 && !path.startsWith('/auth/') && !isPublicPage()) {
+    // the login page, except on public pages, auth calls, and the settings
+    // actions where a 401 means "current password is wrong".
+    const credentialCheck = path === '/me/password'
+        || path === '/me/delete'
+        || path === '/me/username';
+    if (res.status === 401 && !path.startsWith('/auth/') && !credentialCheck && !isPublicPage()) {
         window.location.replace('/pages/Log in page.html');
     }
 
@@ -39,6 +42,7 @@ const JM = {
     login:       (username, password, remember) => api('/auth/login', { method: 'POST', body: JSON.stringify({ username, password, remember }) }),
     logout:      ()               => api('/auth/logout', { method: 'POST' }),
     savePreferences: (prefs)      => api('/me/preferences', { method: 'PATCH', body: JSON.stringify(prefs) }),
+    changeUsername:  (currentPassword, newUsername) => api('/me/username', { method: 'POST', body: JSON.stringify({ currentPassword, newUsername }) }),
     changePassword:  (currentPassword, newPassword) => api('/me/password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
     deleteAccount:   (password)   => api('/me/delete', { method: 'POST', body: JSON.stringify({ password }) }),
     shop:        ()               => api('/shop'),

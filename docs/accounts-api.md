@@ -30,7 +30,7 @@ Every failure has this shape:
 | 401 | Not signed in, wrong password, or an invalidated session |
 | 404 | The row does not exist or belongs to someone else |
 | 409 | Username already taken (sign up) |
-| 429 | Rate limited or too many failed logins; show `error` and pause submits |
+| 429 | Rate limited or too many failed logins (3 failures locks the username for 15 minutes); show `error` and pause submits |
 | 500 | Unexpected server error (also includes `traceId`) |
 
 > After a password change or account deletion, other browsers get **401** on
@@ -153,6 +153,22 @@ Send only the fields that changed:
 
 Replace the `localStorage` sound toggles with this endpoint.
 
+### `POST /api/me/username`
+
+```json
+{ "currentPassword": "Passw0rd!", "newUsername": "new.learner" }
+```
+
+- **200** `{ "username": "new.learner", "fullName": "Pat", "email": "...", "message": "Username changed. Other devices were signed out." }`
+- **400** invalid username or the same username.
+- **401** wrong current password.
+- **409** username already taken (case-insensitive).
+- **429** rate limited.
+
+This is the **login username**, not the display name. The current browser is
+re-signed in with the new name; other browsers are signed out. The display name
+is still changed with `PATCH /api/me/profile`.
+
 ### `POST /api/me/password`
 
 ```json
@@ -191,7 +207,7 @@ Existing endpoint for the **display name**, school, grade, and avatar:
 ```
 
 This does **not** change the login username. Label the Settings field
-"Display name", not "Username".
+"Display name", not "Username". Use `POST /api/me/username` for the login name.
 
 ---
 
@@ -295,7 +311,11 @@ Use the returned `unread` to refresh the bell badge instead of recounting.
 - Do not log out without confirmation.
 
 ### Settings
-- Account: show `username` read-only, edit `fullName` as **Display name**.
+- Account: show the login `username` with a Change action that asks for the
+  current password. Keep `fullName` as **Display name** and edit it on the
+  Profile page.
+- After a username change: stay on the page and show success; other browsers
+  are signed out.
 - Password: current + new + confirm, reuse the same checklist component.
 - Sound: load from `me.preferences`, save with `PATCH /api/me/preferences`.
 - Danger zone: Delete account with a confirmation that requires the password.
@@ -316,14 +336,15 @@ Use the returned `unread` to refresh the bell badge instead of recounting.
 
 1. Sign up, confirm `/api/me` returns your `username`.
 2. Save a preference, refresh, confirm it persisted.
-3. Sign in from a second browser profile. Change the password in the first.
-   The second profile should get a 401 on its next click.
-4. Buy an item (creates a notification), mark it read, unread, delete it.
-5. Delete the account; confirm login fails and the username can be used again.
+3. Sign in from a second browser profile. Change the login username in the
+   first with the current password. The old name should fail and the new name
+   should work; the second profile should get a 401 on its next click.
+4. Change the password in the first browser; the second should still be signed
+   out.
+5. Buy an item (creates a notification), mark it read, unread, delete it.
+6. Delete the account; confirm login fails and the username can be used again.
 
 ## Known limitations
 - Password reset by email is **not** implemented; the "Forgot password?" link
   should stay disabled or explain that it is coming.
-- Changing the **login username** is not implemented. Only the display name
-  can change.
 - Notifications are capped at 50 and have no server-side paging/filtering.

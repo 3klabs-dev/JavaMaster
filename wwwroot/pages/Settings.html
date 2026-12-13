@@ -510,12 +510,18 @@
         <!-- Login Methods Section -->
         <div class="settings-section login-section">
             <h2 class="section-title">Account</h2>
-            <p class="section-subtitle">display name &amp; password</p>
+            <p class="section-subtitle">login username, display name &amp; password</p>
             
             <div class="login-field">
                 <img src="/icons/user_icon.png" alt="user icon">
-                <input type="text" placeholder="Display name" id="usernameDisplay" disabled>
+                <input type="text" placeholder="Login username" id="usernameDisplay" disabled>
                 <button class="change-btn" onclick="openChangeUsernameModal()">Change</button>
+            </div>
+
+            <div class="login-field">
+                <img src="/icons/user_icon.png" alt="user icon">
+                <input type="text" placeholder="Display name" id="displayNameDisplay" disabled>
+                <button class="change-btn" onclick="location.href='Profile.html'">Edit</button>
             </div>
 
             <div class="login-field">
@@ -582,14 +588,18 @@
     <!-- Change Username Modal -->
     <div class="modal" id="changeUsernameModal">
         <div class="modal-content change-modal">
-            <h2 class="modal-title">Change Username</h2>
+            <h2 class="modal-title">Change Login Username</h2>
             <div class="modal-input-group">
                 <label class="modal-input-label">Current Username</label>
                 <input type="text" class="modal-input" id="currentUsername" disabled>
             </div>
             <div class="modal-input-group">
                 <label class="modal-input-label">New Username</label>
-                <input type="text" class="modal-input" id="newUsername" placeholder="Enter new username">
+                <input type="text" class="modal-input" id="newUsername" placeholder="3–30 letters, numbers, . or _">
+            </div>
+            <div class="modal-input-group">
+                <label class="modal-input-label">Current Password</label>
+                <input type="password" class="modal-input" id="usernamePassword" autocomplete="current-password">
             </div>
             <div class="modal-buttons">
                 <button class="modal-btn cancel" onclick="closeChangeUsernameModal()">Cancel</button>
@@ -655,16 +665,18 @@
         async function loadUsername() {
             try {
                 const me = await JM.me();
-                document.getElementById('usernameDisplay').value = me.fullName || '';
+                document.getElementById('usernameDisplay').value = me.username || '';
+                document.getElementById('displayNameDisplay').value = me.fullName || '';
             } catch (e) {
                 console.error('Could not load the profile from the server', e);
             }
         }
 
         function openChangeUsernameModal() {
-            const currentUsername = document.getElementById('usernameDisplay').value;
-            document.getElementById('currentUsername').value = currentUsername;
+            document.getElementById('currentUsername').value =
+                document.getElementById('usernameDisplay').value;
             document.getElementById('newUsername').value = '';
+            document.getElementById('usernamePassword').value = '';
             document.getElementById('changeUsernameModal').classList.add('active');
         }
 
@@ -674,28 +686,29 @@
 
         async function saveUsername() {
             const newUsername = document.getElementById('newUsername').value.trim();
-            
-            if (!newUsername) {
-                showNotification('Please enter a new name', 'error');
+            const currentPassword = document.getElementById('usernamePassword').value;
+
+            if (!/^[a-zA-Z0-9._]{3,30}$/.test(newUsername)) {
+                showNotification('Username must be 3 to 30 letters, numbers, periods or underscores.', 'error');
                 return;
             }
 
-            if (newUsername.length < 3) {
-                showNotification('Name must be at least 3 characters', 'error');
+            if (!currentPassword) {
+                showNotification('Enter your current password', 'error');
                 return;
             }
 
             try {
-                // The name belongs to the account, so the server saves it.
-                await JM.saveProfile({ fullName: newUsername });
+                const saved = await JM.changeUsername(currentPassword, newUsername);
+                localStorage.setItem('loggedInUsername', saved.username);
+                document.getElementById('usernameDisplay').value = saved.username;
             } catch (e) {
-                showNotification(e.message || 'Could not save your name', 'error');
+                showNotification(e.message || 'Could not change your username', 'error');
                 return;
             }
 
-            document.getElementById('usernameDisplay').value = newUsername;
             closeChangeUsernameModal();
-            showNotification('Name changed successfully!');
+            showNotification('Login username changed. Other devices were signed out.');
         }
 
         // Close modal when clicking outside

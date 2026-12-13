@@ -32,6 +32,90 @@ public class AccountApiTests
     }
 
     [Fact]
+    public async Task UsernameChange_ChangesTheLoginName_AndKeepsThisBrowserSignedIn()
+    {
+        using var factory = new ApiFactory();
+        using var client = await factory.CreateSignedInClientAsync();
+
+        var changed = await client.PostAsJsonAsync("/api/me/username", new
+        {
+            currentPassword = ApiFactory.TestPassword,
+            newUsername = "renamed.student"
+        });
+        changed.EnsureSuccessStatusCode();
+
+        var body = await changed.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("renamed.student", body.GetProperty("username").GetString());
+
+        var me = await client.GetFromJsonAsync<JsonElement>("/api/me");
+        Assert.Equal("renamed.student", me.GetProperty("username").GetString());
+        Assert.Equal("Test Student", me.GetProperty("fullName").GetString());
+
+        using var oldLogin = factory.CreateClient();
+        var old = await oldLogin.PostAsJsonAsync("/api/auth/login", new
+        {
+            username = ApiFactory.TestUsername,
+            password = ApiFactory.TestPassword
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, old.StatusCode);
+
+        using var newLogin = factory.CreateClient();
+        var fresh = await newLogin.PostAsJsonAsync("/api/auth/login", new
+        {
+            username = "renamed.student",
+            password = ApiFactory.TestPassword
+        });
+        fresh.EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task UsernameChange_RejectsTheWrongPasswordAndDuplicateNames()
+    {
+        using var factory = new ApiFactory();
+        using var client = await factory.CreateSignedInClientAsync();
+
+        var wrong = await client.PostAsJsonAsync("/api/me/username", new
+        {
+            currentPassword = "wrong-password",
+            newUsername = "newname"
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+
+        using var other = factory.CreateClient();
+        var signup = await other.PostAsJsonAsync("/api/auth/signup", new
+        {
+            username = "taken.name",
+            password = "Other1!x"
+        });
+        signup.EnsureSuccessStatusCode();
+
+        var duplicate = await client.PostAsJsonAsync("/api/me/username", new
+        {
+            currentPassword = ApiFactory.TestPassword,
+            newUsername = "TAKEN.NAME"
+        });
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+    }
+
+    [Fact]
+    public async Task UsernameChange_SignsOutOtherBrowsers()
+    {
+        using var factory = new ApiFactory();
+        using var thisDevice = await factory.CreateSignedInClientAsync();
+        using var otherDevice = await factory.CreateSignedInClientAsync();
+
+        var changed = await thisDevice.PostAsJsonAsync("/api/me/username", new
+        {
+            currentPassword = ApiFactory.TestPassword,
+            newUsername = "renamed.twice"
+        });
+        changed.EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await otherDevice.GetAsync("/api/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await thisDevice.GetAsync("/api/me")).StatusCode);
+    }
+
+    [Fact]
     public async Task PasswordChange_RejectsABadCurrentPassword_AndWeakNewOnes()
     {
         using var factory = new ApiFactory();

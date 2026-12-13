@@ -76,7 +76,7 @@ public class AuthApiTests
         signup.EnsureSuccessStatusCode();
         await client.PostAsync("/api/auth/logout", null);
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 3; i++)
         {
             var bad = await client.PostAsJsonAsync("/api/auth/login", new
             {

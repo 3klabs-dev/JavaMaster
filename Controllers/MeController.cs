@@ -125,6 +125,7 @@ public class MeController : ControllerBase
     }
 
     public record PreferencesRequest(bool? MusicOn, bool? SfxOn, bool? NotifSoundOn);
+    public record UsernameChangeRequest(string? CurrentPassword, string? NewUsername);
     public record PasswordChangeRequest(string? CurrentPassword, string? NewPassword);
     public record DeleteAccountRequest(string? Password);
     public record ProfileRequest(string? FullName, string? School, string? Grade, string? Avatar, bool? Onboarded);
@@ -188,6 +189,69 @@ public class MeController : ControllerBase
             musicOn = user.MusicOn,
             sfxOn = user.SfxOn,
             notifSoundOn = user.NotifSoundOn
+        });
+    }
+
+    // Changes the login username. Requires the current password, keeps the
+    // display name separate, and invalidates cookies on other devices.
+    [HttpPost("username")]
+    [EnableRateLimiting(AuthPolicies.Auth)]
+    public async Task<IActionResult> ChangeUsername([FromBody] UsernameChangeRequest? req)
+    {
+        var user = await _me.GetAsync();
+
+        if (user.PasswordHash == null)
+            return BadRequest(new { error = "This account does not use a password." });
+
+        var current = req?.CurrentPassword ?? "";
+        if (_hasher.VerifyHashedPassword(user, user.PasswordHash, current)
+            == PasswordVerificationResult.Failed)
+        {
+            return Unauthorized(new { error = "Your current password is not correct." });
+        }
+
+        if (!UsernamePolicy.TryValidate(req?.NewUsername, out var usernameError))
+            return BadRequest(new { error = usernameError });
+
+        var newUsername = req!.NewUsername!.Trim();
+        if (string.Equals(newUsername, user.Username, StringComparison.Ordinal))
+            return BadRequest(new { error = "That is already your username." });
+
+        var normalized = UsernamePolicy.Normalize(newUsername);
+        var taken = await _db.Users.AnyAsync(u =>
+            u.Id != user.Id && u.Username != null && u.Username.ToLower() == normalized);
+        if (taken)
+            return Conflict(new { error = "That username is already taken." });
+
+        user.Username = newUsername;
+        if (user.MicrosoftObjectId.StartsWith("local:", StringComparison.Ordinal))
+        {
+            user.MicrosoftObjectId = "local:" + normalized;
+            user.Email = normalized + "@javamaster.local";
+        }
+        user.SecurityStamp = AuthCookieService.NewSecurityStamp();
+
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Two changes can race for the same username, or an old account can
+            // still hold the derived email. The unique index rejects the loser.
+            return Conflict(new { error = "That username is already taken." });
+        }
+
+        // Keep this browser signed in with the new name; other devices are out.
+        var persistent = await _auth.WasPersistentAsync();
+        await _auth.SignInAsync(user, persistent);
+
+        return Ok(new
+        {
+            username = user.Username,
+            fullName = user.FullName,
+            email = user.Email,
+            message = "Username changed. Other devices were signed out."
         });
     }
 

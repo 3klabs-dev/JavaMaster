@@ -1,14 +1,14 @@
 namespace JavaMaster.Api.Services;
 
 /// <summary>
-/// A small in-memory lockout for one username. Five failed logins inside
+/// A small in-memory lockout for one username. Three failed logins inside
 /// fifteen minutes lock that username for fifteen minutes, so guessing a
 /// password is slow even without a shared cache. In a multi-server setup this
 /// would move to a distributed store.
 /// </summary>
 public sealed class LoginThrottle
 {
-    private const int MaxFailures = 5;
+    private const int MaxFailures = 3;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
 
     private sealed class Entry
